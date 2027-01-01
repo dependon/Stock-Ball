@@ -1,66 +1,84 @@
-# 您的点赞就是对我最大的帮助，谢谢
-随时邮件和issues都可以联系到我。
+# 股票球 StockBall
 
-# 2022/3/14
-新浪api更新，现在目前可以正常使用大部分功能的日线图了
+一款轻量的桌面端 A 股行情工具：**桌面浮动球 + 自选/持仓/大盘/K 线看盘**，Qt 6 原生实现，绿色免安装，Windows 与 Linux 双平台支持。
 
+> v3（2027-01）完成了一次彻底重构：全新「星夜 / 云白」双主题 UI、内置 K 线看盘整页、五档盘口、单元测试与 CI 自动发布。
 
-# 股票球，采用的是qt和新浪的api来设计，目前只有查看功能，2021年1月17日开始开发，后续可能会持续更新（可能跟心情有关）
+![自选工作台（星夜主题）](v2/design/v3-screenshots/dark_board.png)
 
-# k线图在 Windows下获取数据有问题，还没来得及做，目前在Linux下没有问题，并打了一个deb包qt5.11.3制作的，可以玩一下，Windows下的版本会在以后加吧(2021/4/1)
+## ✨ 功能一览
 
-## 编译
-只需要qt的原生环境即可，目前开发环境是5.11.3,系统是Uniontech OS国产操作系统，测试其他linux和windows10均可以使用，当前无外部依赖（后续心情好会增加点有意思的东西）
-## 如何使用
-打开程序，会出现一个小球，如图所示，右键打开设置主界面可以配置，数据库采用的是本地数据库sqlite，不需要额外创建，代码里面有创建
+| 模块 | 说明 |
+|---|---|
+| **桌面浮动球** | 实时显示持仓今日收益%（无持仓时显示上证指数），玻璃渐变质感；鼠标悬停弹出迷你持仓明细，主窗口关到托盘后照样实时刷新 |
+| **自选工作台** | 三大指数分时速览卡 + 自选股列表（今日区间条、近期走势迷你线、沪A/深A/北交所筛选），双击直达 K 线页 |
+| **持仓组合** | 总市值 / 总成本 / 累计盈亏 / 今日盈亏 KPI 卡 + 明细与合计行，涨红跌绿 |
+| **K 线看盘** | 分时 / 日K / 周K / 月K（前复权），蜡烛 + MA5/10/20/30 + 成交量副图，滚轮缩放、拖动平移、十字光标 |
+| **五档盘口** | 买卖五档挂单 + 深度条 + 今开/昨收/最高/最低/量/额六项指标 |
+| **双主题** | 星夜（深色）/ 云白（浅色）一键切换并记忆，所有颜色统一由 ThemeManager 管理 |
 
-linux会出现在右上角，windows会出现在屏幕中间
+![K 线看盘（云白主题）](v2/design/v3-screenshots/light_kline.png)
 
-![image](./img/1.png)
+![持仓组合](v2/design/v3-screenshots/dark_hold.png)
 
-![image](./img/4.png)
+## 📦 下载安装
 
+到 [Releases](../../releases/latest) 下载最新版本（每次发布自动置顶为 Latest）：
 
+- **Windows**：`StockBall2-vX.Y.Z-windows-x64.zip` → 解压后双击 `StockBall2.exe`，绿色免安装，运行库齐全
+- **Linux**：`StockBall2-vX.Y.Z-linux-x86_64.AppImage` → `chmod +x` 后直接运行
 
-右下角有托盘，可以影藏小球
+## 🔨 从源码构建
 
+```bash
+# 依赖：Qt 6.2+（含 Widgets / Network / Sql），Windows 推荐 MinGW，Linux 推荐 gcc
+cd v2
+qmake6 StockBall.pro        # Windows 下为 qmake
+make -j$(nproc)             # Windows 下为 mingw32-make -j4
+```
 
+运行单元测试：
 
-![image](./img/3.png)
+```bash
+cd v2/tests
+qmake6 tests.pro && make -j$(nproc)
+./tst_stockball             # 16 项测试：解析/格式化/数据库/控件渲染
+```
 
+## 🗄 数据与兼容
 
+- 本地 SQLite 存储，位于 `~/.config/findfish-stockball/stockball.db`
+- **与旧版（Qt5）数据库完全兼容**：旧版的自选、持仓数据升级后自动沿用，无需重新录入
+- 持仓、自选数据仅存本机，无任何账号与上传
 
-自选可以查看每日的涨跌
+## 🌐 行情数据源（2027-01 实测）
 
-![image](./img/2.png)
+| 数据源 | 用途 | 状态 |
+|---|---|---|
+| 新浪 `hq.sinajs.cn` | 实时报价（HTTPS + Referer，批量，含五档，支持北交所） | ✅ |
+| 腾讯 `web.ifzq.gtimg.cn` fqkline | 日/周/月 K 线（前复权） | ✅ |
+| 腾讯 `minute/query` | 分时数据 | ✅ |
 
+已知限制：腾讯 K 线接口对北交所只返回当天 1 根数据，因此北交所自选股的「近期走势」迷你线不显示（沪深股正常）。
 
+## 🧪 CI
 
-持有界面就可以配置小球的每日涨跌幅度
+GitHub Actions 全自动流水线（`.github/workflows/ci.yml`）：
 
-![image](./img/7.png)
+- 每次 push：Linux + Windows 双平台运行单元测试 → 双平台打包（AppImage / Windows 绿色 zip，打包前含独立启动验证）
+- 推送 `v*` 标签：自动创建 Release、上传双平台产物并**自动置顶为 Latest**
 
+## 📜 历史版本
 
+Qt5 老版本源码保留在 `src/`（v1，2021-2022），仅供追溯；当前主线在 `v2/`。
 
-通过添加我的持股添加
+> 旧版遗留的网易分时接口（img1.money.126.net）已失效，v3 已改用腾讯分时。
 
-![image](./img/5.png)
-
-
-
-双击行可以更改数据，右键可以删除数据
-
-![image](./img/6.png)
-
-曲线图
-![image](./img/8.png)
-![image](./img/9.png)
 ## 联系我（欢迎提供意见和帮助）
 
-liuminghang0821@qq.com
+liuminghang0821@qq.com（邮件和 issues 均可）
 
 ## 参考
-小球的设计参考
-https://github.com/sonichy/HTYFloatBall
-曲线图参考
-https://github.com/cetcjinjian/QT_StockFigure
+
+- 小球的设计参考：https://github.com/sonichy/HTYFloatBall
+- 曲线图参考：https://github.com/cetcjinjian/QT_StockFigure
