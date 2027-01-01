@@ -96,7 +96,11 @@ jobs:
             -d AppDir/usr/share/applications/stockball2.desktop \
             -i AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png \
             --output appimage
-          mv StockBall2-*.AppImage "StockBall2-$VER-linux-x86_64.AppImage"
+          ls -la *.AppImage || true
+          APPIMG=$(ls *.AppImage | head -1)
+          test -n "$APPIMG"
+          mv "$APPIMG" "StockBall2-$VER-linux-x86_64.AppImage"
+          ls -la "StockBall2-$VER-linux-x86_64.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: appimage
