@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>StockBall v3 · 视觉重构设计稿</title>
+<style>
+:root{
+  --bg:#0B1020;
+  --glow1:rgba(91,140,255,0.14);
+  --glow2:rgba(31,207,160,0.07);
+  --panel:rgba(20,29,49,0.78);
+  --panel-solid:#141D31;
+  --panel-2:rgba(255,255,255,0.04);
+  --panel-3:rgba(255,255,255,0.07);
+  --border:rgba(148,163,196,0.14);
+  --border-strong:rgba(148,163,196,0.26);
+  --text:#EEF2FF;
+  --muted:#93A2C7;
+  --faint:#5F6E92;
+  --brand1:#5B8CFF;
+  --brand2:#8B5CF6;
+  --brand-grad:linear-gradient(135deg,#5B8CFF 0%,#8B5CF6 100%);
+  --up:#FF5D6F;
+  --up-soft:rgba(255,93,111,0.14);
+  --down:#22D3A6;
+  --down-soft:rgba(34,211,166,0.14);
+  --gold:#F5B94E;
+  --ma5:#F5B94E;
+  --ma10:#5B8CFF;
+  --ma20:#B07BFF;
+  --shadow:0 20px 50px rgba(0,0,0,0.35);
+  --shadow-sm:0 8px 24px rgba(0,0,0,0.22);
+  --track:rgba(148,163,196,0.16);
+}
+html[data-theme="light"]{
+  --bg:#F2F5FB;
+  --glow1:rgba(91,140,255,0.10);
+  --glow2:rgba(31,207,160,0.06);
+  --panel:rgba(255,255,255,0.88);
+  --panel-solid:#FFFFFF;
+  --panel-2:#F4F7FC;
+  --panel-3:#EAF0F9;
+  --border:#E3EAF5;
+  --border-strong:#CFDBEE;
+  --text:#16213A;
+  --muted:#5B6B8C;
+  --faint:#8C9BB8;
+  --up:#E8404F;
+  --up-soft:rgba(232,64,79,0.11);
+  --down:#0FA57E;
+  --down-soft:rgba(15,165,126,0.11);
+  --shadow:0 16px 40px rgba(40,65,120,0.08);
+  --shadow-sm:0 6px 18px rgba(40,65,120,0.06);
+  --track:rgba(91,140,255,0.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Inter","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  background:
+    radial-gradient(1100px 600px at 12% -10%, var(--glow1), transparent 60%),
+    radial-gradient(900px 600px at 95% 105%, var(--glow2), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+  font-size:14px;
+  overflow:hidden;
+}
+.app{display:flex;height:100vh}
+/* Sidebar */
+.side{
+  width:212px;flex:none;display:flex;flex-direction:column;
+  border-right:1px solid var(--border);
+  background:var(--panel);backdrop-filter:blur(20px);
+  padding:22px 14px 18px;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 24px}
+.brand-logo{
+  width:36px;height:36px;border-radius:11px;background:var(--brand-grad);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  box-shadow:0 6px 20px rgba(91,140,255,0.4);
+}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:.3px}
+.brand-sub{font-size:10.5px;color:var(--faint);margin-top:2px}
+.nav-label{font-size:11px;color:var(--faint);padding:12px 10px 8px;letter-spacing:1px}
+.nav-item{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;
+  color:var(--muted);cursor:pointer;transition:all .18s;margin-bottom:4px;font-weight:500;
+  border:1px solid transparent;
+}
+.nav-item svg{width:18px;height:18px;flex:none}
+.nav-item:hover{background:var(--panel-2);color:var(--text)}
+.nav-item.active{
+  background:linear-gradient(135deg,rgba(91,140,255,0.18),rgba(139,92,246,0.12));
+  color:var(--text);border-color:rgba(91,140,255,0.3);
+}
+.nav-item.active svg{color:var(--brand1)}
+.side-foot{
+  margin-top:auto;padding:12px;border-radius:12px;background:var(--panel-2);
+  border:1px solid var(--border);font-size:12px;
+}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.g{background:var(--down);box-shadow:0 0 8px var(--down)}
+.dot.amber{background:var(--gold)}
+.src-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0;color:var(--muted);font-size:11.5px}
+.src-row span:last-child{color:var(--faint);font-size:11px}
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.topbar{
+  height:70px;flex:none;display:flex;align-items:center;gap:16px;padding:0 28px;
+  border-bottom:1px solid var(--border);background:var(--panel);backdrop-filter:blur(20px);
+}
+.page-title{font-size:19px;font-weight:700;letter-spacing:.3px}
+.page-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.mkt-pill{
+  display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:99px;
+  background:var(--panel-2);border:1px solid var(--border);font-size:12px;color:var(--muted);
+}
+.search{
+  display:flex;align-items:center;gap:8px;width:280px;padding:8px 12px;border-radius:10px;
+  background:var(--panel-2);border:1px solid var(--border);color:var(--faint);font-size:12.5px;
+  white-space:nowrap;
+}
+.search kbd{
+  margin-left:auto;font-family:inherit;font-size:10.5px;padding:1px 6px;border-radius:5px;
+  background:var(--panel-3);color:var(--muted);border:1px solid var(--border);
+}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;
+  border:1px solid var(--border);background:var(--panel-2);color:var(--text);
+  font-size:12.5px;font-weight:500;cursor:pointer;transition:all .18s;font-family:inherit;
+}
+.btn:hover{background:var(--panel-3);border-color:var(--border-strong)}
+.btn.primary{
+  background:var(--brand-grad);border:none;color:#fff;
+  box-shadow:0 6px 18px rgba(91,140,255,0.3);
+}
+.content{flex:1;overflow:auto;padding:24px 28px 32px}
+.view{display:none;animation:fade .25s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Cards */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{
+  background:var(--panel);backdrop-filter:blur(20px);
+  border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-sm);
+}
+.card-h{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 20px 14px;border-bottom:1px solid var(--border);
+}
+.card-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.badge-count{
+  font-size:11px;padding:2px 8px;border-radius:99px;background:var(--brand-grad);color:#fff;font-weight:600;
+}
+/* Index cards */
+.idx-card{padding:18px 20px;display:flex;justify-content:space-between;align-items:stretch;position:relative;overflow:hidden}
+.idx-name{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.idx-tag{font-size:10px;padding:2px 6px;border-radius:5px;background:var(--panel-3);color:var(--faint)}
+.idx-val{font-size:30px;font-weight:700;margin:8px 0 6px;letter-spacing:-0.5px}
+.pill{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:8px;
+  font-size:12px;font-weight:600;white-space:nowrap;
+}
+.pill.up{color:var(--up);background:var(--up-soft)}
+.pill.down{color:var(--down);background:var(--down-soft)}
+.pill.flat{color:var(--muted);background:var(--panel-3)}
+.up-t{color:var(--up)}.down-t{color:var(--down)}.mut-t{color:var(--muted)}
+.spark{width:118px;height:58px;align-self:flex-end}
+/* Tables */
+table{width:100%;border-collapse:collapse}
+th{
+  text-align:right;font-size:12px;color:var(--faint);font-weight:500;
+  padding:12px 14px;background:var(--panel-2);white-space:nowrap;
+}
+th:first-child{text-align:left;padding-left:20px}
+td{
+  text-align:right;padding:13px 14px;border-top:1px solid var(--border);
+  font-size:13.5px;white-space:nowrap;
+}
+td:first-child{text-align:left;padding-left:20px}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:var(--panel-2)}
+.s-name{font-weight:600;font-size:14px}
+.s-code{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--faint);margin-top:3px}
+.mkt-badge{
+  font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:4px;letter-spacing:.5px;
+}
+.mkt-sh{background:rgba(91,140,255,0.16);color:var(--brand1)}
+.mkt-sz{background:rgba(139,92,246,0.16);color:var(--brand2)}
+.mkt-bj{background:rgba(245,185,78,0.16);color:var(--gold)}
+.range-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:130px}
+.range-track{width:112px;height:4px;border-radius:4px;background:var(--track);position:relative}
+.range-dot{position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 3px rgba(91,140,255,0.2)}
+.range-lbl{display:flex;justify-content:space-between;width:120px;font-size:10px;color:var(--faint)}
+.chip-bar{display:flex;gap:8px;align-items:center;padding:0 20px}
+.chip{
+  padding:5px 11px;border-radius:99px;font-size:12px;color:var(--muted);
+  background:var(--panel-2);border:1px solid var(--border);cursor:pointer;
+}
+.chip.active{background:rgba(91,140,255,0.16);color:var(--brand1);border-color:rgba(91,140,255,0.3);font-weight:600}
+.rowbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;gap:12px}
+.add-input{
+  display:flex;align-items:center;gap:8px;flex:1;max-width:340px;padding:8px 12px;
+  border-radius:10px;border:1px dashed var(--border-strong);color:var(--faint);font-size:12.5px;
+  background:transparent;
+}
+/* Board lower */
+.board-grid{display:grid;grid-template-columns:1.85fr 1fr;gap:16px;margin-top:16px}
+.sum-num{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.kv{display:flex;justify-content:space-between;font-size:12.5px;margin:9px 0;color:var(--muted)}
+.kv b{color:var(--text);font-weight:600}
+/* KPI */
+.kpi{padding:20px;position:relative;overflow:hidden}
+.kpi::after{
+  content:"";position:absolute;right:-20px;top:-20px;width:90px;height:90px;border-radius:50%;
+  background:radial-gradient(circle,var(--kpi-glow,rgba(91,140,255,0.22)),transparent 70%);
+}
+.kpi-lbl{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.kpi-val{font-size:28px;font-weight:700;margin:12px 0 8px;letter-spacing:-.5px}
+.kpi-sub{font-size:12px;color:var(--faint)}
+/* Kline view */
+.kl-head{display:flex;align-items:center;gap:20px;padding:20px 22px 0;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--panel-2);padding:3px;border-radius:10px;border:1px solid var(--border)}
+.seg button{
+  border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:12.5px;
+  padding:6px 14px;border-radius:8px;cursor:pointer;transition:all .15s;
+}
+.seg button.active{background:var(--brand-grad);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(91,140,255,0.35)}
+.kl-canvas-wrap{padding:8px 12px 10px}
+canvas.kl{width:100%;height:430px;display:block;cursor:crosshair}
+canvas.mn{width:100%;height:150px;display:block}
+.legend{display:flex;gap:16px;padding:0 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.kl-grid{display:grid;grid-template-columns:1.85fr 1fr;gap:16px}
+.book-row{
+  position:relative;display:flex;justify-content:space-between;padding:6px 12px;margin:3px 0;
+  font-size:12.5px;border-radius:6px;overflow:hidden;
+}
+.book-depth{position:absolute;right:0;top:0;bottom:0;opacity:.13;border-radius:6px}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 20px 18px}
+.info-cell{background:var(--panel-2);border-radius:10px;padding:9px 11px}
+.info-cell .l{font-size:11px;color:var(--faint)}
+.info-cell .v{font-size:14px;font-weight:600;margin-top:4px}
+.note{font-size:11.5px;color:var(--faint);padding:0 20px 16px;line-height:1.6}
+/* Hold form */
+.form-card{padding:20px 22px}
+.form-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.form-sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.inp{
+  width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border-strong);
+  background:var(--panel-2);color:var(--text);font-size:14px;font-family:inherit;font-variant-numeric:tabular-nums;
+  outline:none;
+}
+.inp:focus{border-color:var(--brand1);box-shadow:0 0 0 3px rgba(91,140,255,0.15)}
+.qty-chips{display:flex;gap:8px;margin-top:8px}
+.qty-chips span{padding:4px 12px;border-radius:8px;font-size:12px;background:var(--panel-2);border:1px solid var(--border);color:var(--muted);cursor:pointer}
+.qty-chips span.sel{background:rgba(91,140,255,0.15);color:var(--brand1);border-color:rgba(91,140,255,0.35)}
+.calc-box{
+  background:linear-gradient(135deg,rgba(91,140,255,0.1),rgba(139,92,246,0.08));
+  border:1px solid rgba(91,140,255,0.22);border-radius:12px;padding:12px 14px;margin:14px 0;
+  display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);
+}
+.calc-box b{font-size:19px;color:var(--text)}
+/* Ball showcase */
+.stage{
+  border-radius:22px;padding:44px 40px;position:relative;overflow:hidden;
+  background:
+    radial-gradient(600px 320px at 20% 20%,rgba(91,140,255,0.28),transparent 65%),
+    radial-gradient(600px 380px at 85% 80%,rgba(139,92,246,0.22),transparent 65%),
+    linear-gradient(160deg,#151E38,#0B1224);
+  border:1px solid rgba(148,163,196,0.2);display:flex;gap:64px;justify-content:center;align-items:flex-end;
+}
+.orb-wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
+.orb{
+  width:136px;height:136px;border-radius:50%;position:relative;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;color:#fff;
+  box-shadow:0 18px 40px rgba(0,0,0,0.45), inset 0 2px 12px rgba(255,255,255,0.28);
+}
+.orb.up{background:radial-gradient(circle at 32% 28%,#FF8593,#E03248 62%,#B21E32)}
+.orb.down{background:radial-gradient(circle at 32% 28%,#5BE3BC,#12A882 62%,#0B7E62)}
+.orb.idx{background:radial-gradient(circle at 32% 28%,#8EA8FF,#5B6EE1 60%,#36459E)}
+.orb-ring{position:absolute;inset:-7px;border-radius:50%;border:2px dashed rgba(255,255,255,0.22)}
+.orb .pct{font-size:27px;font-weight:700;letter-spacing:-.5px;text-shadow:0 2px 10px rgba(0,0,0,0.25)}
+.orb .lbl{font-size:11px;opacity:.85;margin-top:4px;letter-spacing:2px}
+.orb-cap{color:#CBD5F0;font-size:13px;font-weight:600}
+.orb-sub{color:#7D8DB3;font-size:11.5px}
+.feature-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.feature{padding:18px 20px}
+.feature h4{font-size:14px;margin:10px 0 6px}
+.feature p{font-size:12.5px;color:var(--muted);line-height:1.7}
+.icon-box{width:34px;height:34px;border-radius:10px;background:rgba(91,140,255,0.14);color:var(--brand1);display:flex;align-items:center;justify-content:center}
+/* Hover preview float */
+.hover-preview{
+  position:absolute;left:128px;top:18px;width:228px;border-radius:14px;
+  background:rgba(16,24,44,0.92);border:1px solid rgba(148,163,196,0.24);backdrop-filter:blur(24px);
+  box-shadow:0 20px 50px rgba(0,0,0,0.45);padding:12px;color:#EEF2FF;
+}
+.hp-row{display:flex;justify-content:space-between;font-size:12px;padding:5px 0}
+.hp-foot{margin-top:8px;text-align:center;font-size:11.5px;padding:6px;border-radius:8px;background:rgba(91,140,255,0.16);color:#8FB4FF}
+.menu-mock{
+  width:168px;border-radius:12px;padding:6px;background:rgba(16,24,44,0.94);
+  border:1px solid rgba(148,163,196,0.22);box-shadow:0 20px 40px rgba(0,0,0,0.4);color:#EEF2FF;font-size:12.5px;
+}
+.menu-mock div{padding:7px 12px;border-radius:7px}
+.menu-mock div.hl{background:rgba(91,140,255,0.2);color:#8FB4FF}
+.menu-mock hr{border:none;border-top:1px solid rgba(148,163,196,0.18);margin:5px 0}
+/* Spec */
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.sw{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--panel-solid)}
+.sw-color{height:68px}
+.sw-meta{padding:9px 11px;font-size:11px}
+.sw-meta b{display:block;font-size:12px;margin-bottom:2px}
+table.map td{font-size:12.5px}
+code{font-family:"JetBrains Mono","Consolas",monospace;font-size:12px;background:var(--panel-2);padding:2px 6px;border-radius:5px;color:var(--brand1)}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8 3 3"/><path d="M15 6h6v6"/></svg>
+      </div>
+      <div><div class="brand-name">股票球</div><div class="brand-sub">StockBall v3 · 设计提案</div></div>
+    </div>
+    <div class="nav-label">工作台</div>
+    <div class="nav-item active" data-view="board">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>自选工作台
+    </div>
+    <div class="nav-item" data-view="kline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4v16M4 8h6v6H4zM17 4v16M14 11h6v6h-6z"/></svg>K 线详情
+    </div>
+    <div class="nav-item" data-view="hold">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>持仓组合
+    </div>
+    <div class="nav-item" data-view="ball">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>浮动球组件
+    </div>
+    <div class="nav-label">规范与重构</div>
+    <div class="nav-item" data-view="spec">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.5 5.5L20 9.5l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-1z"/></svg>设计规范
+    </div>
+    <div class="side-foot">
+      <div class="src-row"><span><i class="dot g"></i>新浪行情</span><span>在线</span></div>
+      <div class="src-row"><span><i class="dot g"></i>腾讯 K 线</span><span>在线</span></div>
+      <div class="src-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><span>分时刷新 30s</span><span>自动</span></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <div class="page-title" id="pageTitle">自选工作台</div>
+        <div class="page-sub" id="pageSub">自选股实时行情 · 一目了然的价格区间与涨跌分布</div>
+      </div>
+      <div class="top-right">
+        <div class="mkt-pill"><i class="dot amber"></i>元旦休市 · 数据截至 2026-12-31 收盘</div>
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          搜索代码 / 名称，如 600519<kbd>Ctrl K</kbd>
+        </div>
+        <button class="btn" id="themeBtn">切换浅色「云白」</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- ========== 1. 自选工作台 ========== -->
+      <section class="view active" id="view-board">
+        <div class="grid-3" id="idxCards"></div>
+        <div class="board-grid">
+          <div class="card">
+            <div class="card-h">
+              <div class="card-title">我的自选 <span class="badge-count">4</span></div>
+              <div class="chip-bar" style="padding:0">
+                <span class="chip active">全部</span><span class="chip">沪A</span><span class="chip">深A</span><span class="chip">北交所</span>
+              </div>
+            </div>
+            <div class="rowbar">
+              <div class="add-input">+ 输入代码或名称添加自选，回车确认</div>
+              <span class="mut-t" style="font-size:12px">双击看 K 线 · 右键删除</span>
+            </div>
+            <table>
+              <thead><tr>
+                <th>名称 / 代码</th><th>最新价</th><th>涨跌幅</th><th>今日区间</th><th>近期走势</th><th>成交量</th>
+              </tr></thead>
+              <tbody id="watchBody"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-h"><div class="card-title">持仓今日概览</div><span class="mut-t" style="font-size:12px">实时同步浮动球</span></div>
+              <div style="padding:18px 20px">
+                <div class="mut-t" style="font-size:12px">持仓总市值</div>
+                <div class="sum-num">¥159,110.00</div>
+                <div class="kv"><span>今日浮动盈亏</span><b class="down-t">-¥70.00（-0.04%）</b></div>
+                <div class="kv"><span>累计浮动盈亏</span><b class="up-t">+¥6,610.00（+4.33%）</b></div>
+                <div class="kv"><span>仓位分布</span><b>贵州茅台 98.5% · 万科 1.5%</b></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><div class="card-title">上证指数 · 分时速览</div><span class="pill up">+0.76%</span></div>
+              <div style="padding:10px 14px 6px"><canvas class="mn" id="miniIndex"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 2. K 线详情 ========== -->
+      <section class="view" id="view-kline">
+        <div class="kl-grid">
+          <div class="card">
+            <div class="kl-head">
+              <div>
+                <div style="font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px">贵州茅台 <span class="mut-t" style="font-size:13px;font-weight:500">sh600519</span><span class="mkt-badge mkt-sh" style="font-size:10px;padding:3px 6px">前复权</span></div>
+                <div style="margin-top:6px;display:flex;align-items:baseline;gap:12px"><span style="font-size:28px;font-weight:700">1568.00</span><span class="pill flat">+0.00 · 0.00%</span></div>
+              </div>
+              <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:10px">
+                <div class="seg" id="periodSeg">
+                  <button data-p="min">分时</button><button class="active" data-p="day">日K</button><button data-p="week">周K</button><button data-p="month">月K</button>
+                </div>
+                <div class="seg" id="indSeg">
+                  <button class="active" data-ind="ma">MA 均线</button><button class="active" data-ind="vol">成交量</button>
+                </div>
+              </div>
+            </div>
+            <div class="legend" id="klLegend" style="padding-top:14px"></div>
+            <div class="kl-canvas-wrap"><canvas class="kl" id="klCanvas"></canvas></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-h"><div class="card-title">五档盘口</div><span class="mut-t" style="font-size:11.5px">新浪行情原生字段 · 旧版未展示</span></div>
+              <div style="padding:12px 12px 8px" id="orderBook"></div>
+              <div style="display:flex;justify-content:space-between;padding:0 14px 14px;font-size:11px;color:var(--faint)"><span>卖盘</span><span>深度 = 挂单手数占比</span></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><div class="card-title">关键数据</div></div>
+              <div class="info-grid">
+                <div class="info-cell"><div class="l">今开</div><div class="v">1567.90</div></div>
+                <div class="info-cell"><div class="l">昨收</div><div class="v">1568.00</div></div>
+                <div class="info-cell"><div class="l">最高</div><div class="v up-t">1576.00</div></div>
+                <div class="info-cell"><div class="l">最低</div><div class="v down-t">1555.88</div></div>
+                <div class="info-cell"><div class="l">成交量</div><div class="v">2.88万手</div></div>
+                <div class="info-cell"><div class="l">成交额</div><div class="v">45.2亿</div></div>
+              </div>
+              <div class="note">注：换手率、市盈率、总市值不在新浪行情 32 列字段内，若需展示须扩展行情源（如腾讯行情 qt 字段或东方财富接口）。建议先用 6 项核心指标，保持界面干净。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 3. 持仓组合 ========== -->
+      <section class="view" id="view-hold">
+        <div class="grid-4">
+          <div class="card kpi"><div class="kpi-lbl">持仓总市值</div><div class="kpi-val">¥159,110</div><div class="kpi-sub">较昨日 -0.04%</div></div>
+          <div class="card kpi" style="--kpi-glow:rgba(139,92,246,0.25)"><div class="kpi-lbl">持仓总成本</div><div class="kpi-val">¥152,500</div><div class="kpi-sub">2 只股票</div></div>
+          <div class="card kpi" style="--kpi-glow:rgba(255,93,111,0.25)"><div class="kpi-lbl">累计浮动盈亏</div><div class="kpi-val up-t">+¥6,610</div><div class="kpi-sub up-t">收益率 +4.33%</div></div>
+          <div class="card kpi" style="--kpi-glow:rgba(34,211,166,0.25)"><div class="kpi-lbl">今日浮动盈亏</div><div class="kpi-val down-t">-¥70</div><div class="kpi-sub down-t">收益率 -0.04%</div></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-h"><div class="card-title">持仓明细</div><span class="mut-t" style="font-size:12px">双击行编辑 · 右键删除</span></div>
+          <table>
+            <thead><tr><th>名称 / 代码</th><th>持仓数量</th><th>成本价</th><th>现价</th><th>持仓市值</th><th>今日盈亏</th><th>累计盈亏</th><th>累计收益率</th></tr></thead>
+            <tbody>
+              <tr><td><div class="s-name">贵州茅台</div><div class="s-code"><span class="mkt-badge mkt-sh">SH</span>sh600519</div></td><td>100 股</td><td>1,500.000</td><td><b>1,568.00</b></td><td>156,800.00</td><td class="mut-t">+0.00</td><td class="up-t">+6,800.00</td><td><span class="pill up">+4.53%</span></td></tr>
+              <tr><td><div class="s-name">万 科Ａ</div><div class="s-code"><span class="mkt-badge mkt-sz">SZ</span>sz000002</div></td><td>1,000 股</td><td>2.500</td><td><b>2.31</b></td><td>2,310.00</td><td class="down-t">-70.00</td><td class="down-t">-190.00</td><td><span class="pill down">-7.60%</span></td></tr>
+              <tr style="background:var(--panel-2)"><td><b>合计</b></td><td>—</td><td>—</td><td>—</td><td><b>159,110.00</b></td><td class="down-t"><b>-70.00</b></td><td class="up-t"><b>+6,610.00</b></td><td><span class="pill flat" style="color:var(--up)">+4.33%</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px">
+          <div class="card">
+            <div class="card-h"><div class="card-title">持仓资产分布</div><span class="mut-t" style="font-size:12px">按市值占比</span></div>
+            <div style="padding:20px 22px">
+              <div style="height:16px;border-radius:8px;overflow:hidden;display:flex;gap:3px">
+                <div style="width:98.5%;background:linear-gradient(90deg,#5B8CFF,#7A6BFF)"></div>
+                <div style="flex:1;background:#F5B94E"></div>
+              </div>
+              <div class="kv" style="margin-top:16px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#5B8CFF;margin-right:8px"></i>贵州茅台（100 股 · 成本 1500）</span><b>98.55%</b></div>
+              <div class="kv"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#F5B94E;margin-right:8px"></i>万科Ａ（1000 股 · 成本 2.5）</span><b>1.45%</b></div>
+              <div class="note" style="padding:14px 0 0">原浮动球显示的是「总市值加权今日涨跌幅」，不受单票数量影响。若要显示「每手持仓平均盈亏」，可在设置中切换算法。</div>
+            </div>
+          </div>
+          <div class="card form-card">
+            <div class="form-title">新增持仓</div>
+            <div class="form-sub">弹窗内嵌设计稿 · 实时计算总成本，告别盲填</div>
+            <div class="field">
+              <label>选择股票</label>
+              <div class="inp" style="display:flex;justify-content:space-between;align-items:center"><span>贵州茅台 <span class="mut-t" style="font-size:12px">sh600519</span></span><span class="up-t" style="font-size:13px;font-weight:600">1568.00 ▾</span></div>
+            </div>
+            <div class="field">
+              <label>持股数量（股）</label>
+              <input class="inp" id="qtyInp" value="100">
+              <div class="qty-chips" id="qtyChips"><span class="sel" data-q="100">100 股</span><span data-q="200">200 股</span><span data-q="500">500 股</span><span data-q="1000">1000 股</span><span data-q="cur">按现价全仓</span></div>
+            </div>
+            <div class="field">
+              <label>每股成本（元）</label>
+              <div style="display:flex;gap:8px"><input class="inp" id="priceInp" value="1500.00"><button class="btn" id="fillCurBtn" style="white-space:nowrap">填入现价</button></div>
+            </div>
+            <div class="calc-box"><span>预估投入总成本</span><b id="calcTotal">¥150,000.00</b></div>
+            <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn">取 消</button><button class="btn primary" style="padding:8px 22px">保存持仓</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 4. 浮动球 ========== -->
+      <section class="view" id="view-ball">
+        <div class="stage" style="display:grid;grid-template-columns:repeat(2,1fr);gap:34px;padding:38px 44px;align-items:center">
+          <div style="display:flex;align-items:center;gap:24px">
+            <div class="orb up" style="width:124px;height:124px;flex:none"><div class="orb-ring"></div><div class="pct" style="font-size:24px">+1.23%</div><div class="lbl">持 仓</div></div>
+            <div style="color:#EEF2FF"><div style="font-size:15px;font-weight:700">持仓模式 · 今日收益为正</div><div style="color:#93A2C7;font-size:12.5px;margin-top:8px;line-height:1.7">珊瑚红径向渐变 + 外圈呼吸环<br>底部明确标注来源「持仓」</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:24px">
+            <div class="orb down" style="width:124px;height:124px;flex:none"><div class="orb-ring"></div><div class="pct" style="font-size:24px">-0.85%</div><div class="lbl">持 仓</div></div>
+            <div style="color:#EEF2FF"><div style="font-size:15px;font-weight:700">持仓模式 · 今日收益为负</div><div style="color:#93A2C7;font-size:12.5px;margin-top:8px;line-height:1.7">翡翠绿渐变 · 阴影随涨跌色<br>涨红跌绿遵循 A 股习惯</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:24px">
+            <div class="orb idx" style="width:124px;height:124px;flex:none"><div class="orb-ring"></div><div class="pct" style="font-size:24px">+0.76%</div><div class="lbl">上 证</div></div>
+            <div style="color:#EEF2FF"><div style="font-size:15px;font-weight:700">指数模式 · 无持仓时自动切换</div><div style="color:#93A2C7;font-size:12.5px;margin-top:8px;line-height:1.7">蓝紫渐变表示指数，与盈亏区分<br>不再显示含义不明的「球」字</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:24px">
+            <div class="menu-mock" style="flex:none"><div class="hl">打开主界面</div><div>显示 / 隐藏悬浮球</div><div>切换显示：持仓 / 指数</div><hr><div>外观设置…</div><div style="color:#FF6B7B">退出</div></div>
+            <div style="color:#EEF2FF"><div style="font-size:15px;font-weight:700">右键菜单 · 毛玻璃圆角</div><div style="color:#93A2C7;font-size:12.5px;margin-top:8px;line-height:1.7">QSS 统一美化 QMenu 圆角与选中态<br>透明主窗口消除直角白底</div></div>
+          </div>
+        </div>
+        <!-- 悬停展开态单独大卡 -->
+        <div class="card" style="margin-top:16px;padding:26px 30px">
+          <div style="display:flex;align-items:center;gap:30px;flex-wrap:wrap">
+            <div class="orb up" style="width:120px;height:120px;flex:none"><div class="pct" style="font-size:23px">+1.23%</div><div class="lbl">持 仓</div></div>
+            <div style="color:#6B7A9A;font-size:22px">── 悬停 200ms ──▶</div>
+            <div style="width:268px;border-radius:14px;background:var(--panel-solid);border:1px solid var(--border-strong);box-shadow:var(--shadow);padding:12px 14px">
+              <div class="hp-row" style="color:var(--faint);font-size:11px;padding-bottom:7px;border-bottom:1px solid var(--border)"><span>我的持仓</span><span>今日盈亏</span></div>
+              <div class="hp-row"><span>贵州茅台</span><span class="up-t">+0.00%</span></div>
+              <div class="hp-row"><span>万 科Ａ</span><span class="down-t">-2.94%</span></div>
+              <div class="hp-row"><span>中国平安</span><span class="up-t">+0.78%</span></div>
+              <div class="hp-foot" style="background:rgba(91,140,255,0.12);color:var(--brand1)">点击打开主界面 →</div>
+            </div>
+            <div style="flex:1;min-width:240px">
+              <div style="font-size:16px;font-weight:700">鼠标悬停 · 展开迷你持仓浮层</div>
+              <p style="color:var(--muted);font-size:13px;line-height:1.8;margin-top:8px">不用打开主界面也能看到每只股票今天的表现。浮层跟随浮动球定位并自动避让屏幕边缘，移出 300ms 后收起，不遮挡鼠标操作。</p>
+            </div>
+          </div>
+        </div>
+        <div class="feature-grid">
+          <div class="card feature"><div class="icon-box">◉</div><h4>左键单击</h4><p>打开并置顶主界面；若主界面已打开则隐藏，双击切换大盘/持仓模式。</p></div>
+          <div class="card feature"><div class="icon-box">✥</div><h4>拖拽移动</h4><p>边界防出屏约束（吸附屏幕边缘 8px），位置写入 QSettings 重启恢复。</p></div>
+          <div class="card feature"><div class="icon-box">◍</div><h4>半透明与置顶</h4><p>使用 WA_TranslucentBackground 透明圆角绘制，告别矩形白边；支持滚轮调节不透明度。</p></div>
+          <div class="card feature"><div class="icon-box">↻</div><h4>数据联动</h4><p>直接订阅 StockService 的行情信号，不经过主窗口中转，主窗口最小化到托盘也能实时更新。</p></div>
+        </div>
+      </section>
+
+      <!-- ========== 5. 设计规范 ========== -->
+      <section class="view" id="view-spec">
+        <div class="card" style="padding:20px 22px">
+          <div class="card-title" style="margin-bottom:14px">色彩令牌 Color Tokens（跟随主题切换联动）</div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+          <div class="card" style="padding:20px 22px">
+            <div class="card-title" style="margin-bottom:12px">字体 · 圆角 · 间距</div>
+            <div class="kv"><span>标题字号</span><b>19–20px / 字重 700</b></div>
+            <div class="kv"><span>关键数字（股价、收益）</span><b>28–30px / 700 + tabular-nums</b></div>
+            <div class="kv"><span>表格正文</span><b>13.5–14px / tabular-nums</b></div>
+            <div class="kv"><span>辅助说明</span><b>11–12px / 次级色 #93A2C7</b></div>
+            <div class="kv"><span>圆角梯度</span><b>8（标签）· 12（输入/按钮）· 18（卡片）</b></div>
+            <div class="kv"><span>间距栅格</span><b>8px 基准（8 / 12 / 16 / 24 / 28）</b></div>
+            <div class="kv"><span>红涨绿跌</span><b>涨 #FF5D6F（深）/ #E8404F（浅）· 跌 #22D3A6（深）/ #0FA57E（浅）</b></div>
+          </div>
+          <div class="card" style="padding:20px 22px">
+            <div class="card-title" style="margin-bottom:12px">Qt 重构技术路线建议</div>
+            <table class="map">
+              <thead><tr><th>方案</th><th style="text-align:left">特点与适用</th></tr></thead>
+              <tbody>
+                <tr><td style="font-weight:600;color:var(--brand1)">A · QML（推荐）</td><td style="text-align:left">Qt Quick + C++ 模型：渐变、阴影、毛玻璃、悬浮动画原生支持，最还原本设计稿；QML 1~2 天可完成骨架</td></tr>
+                <tr><td style="font-weight:600">B · Widgets + QSS</td><td style="text-align:left">沿用 v2 窗口骨架，重写 QSS 主题（浅/深两套）+ 自绘 K线/分时/浮球控件；改动小、稳，但阴影与过渡动画受限</td></tr>
+              </tbody>
+            </table>
+            <div class="note" style="padding:12px 0 0">无论选 A 还是 B，v2 的数据层（StockService / StockDB）和 K 线聚合逻辑可直接复用，无需重写。</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-h"><div class="card-title">设计稿组件 → Qt 映射清单</div></div>
+          <table class="map">
+            <thead><tr><th>界面组件</th><th style="text-align:left">方案 A（QML）</th><th style="text-align:left">方案 B（Widgets）</th></tr></thead>
+            <tbody>
+              <tr><td style="text-align:left">卡片容器</td><td style="text-align:left"><code>Rectangle</code> radius:18 + MultiEffect 阴影</td><td style="text-align:left">QFrame + QSS border-radius + QGraphicsDropShadowEffect</td></tr>
+              <tr><td style="text-align:left">自选表格</td><td style="text-align:left">ListView + 自定义 delegate（区间条/Sparkline 用 Canvas）</td><td style="text-align:left">QTableWidget + 自绘区间条列控件</td></tr>
+              <tr><td style="text-align:left">K 线图</td><td style="text-align:left">Canvas 或 Scene Graph 自绘节点，鼠标滚轮缩放</td><td style="text-align:left">复用 v2 KLineChart 类 + 新配色参数</td></tr>
+              <tr><td style="text-align:left">五档盘口</td><td style="text-align:left">Column + 深度背景 Rectangle（新浪 10–29 列）</td><td style="text-align:left">QWidget 自绘 + 深度背景填充</td></tr>
+              <tr><td style="text-align:left">浮动球</td><td style="text-align:left">Frameless Window + 渐变色圆 + hover 展开 States</td><td style="text-align:left">重写 v2 FloatBall paintEvent + QSS QMenu</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const BARS = [["2026-04-10", 1405.516, 1400.336, 1406.086, 1387.476, 28866.0], ["2026-04-13", 1390.376, 1389.686, 1392.876, 1379.376, 25214.0], ["2026-04-14", 1388.976, 1393.276, 1394.976, 1381.376, 24233.0], ["2026-04-15", 1391.356, 1413.876, 1417.166, 1388.376, 34553.0], ["2026-04-16", 1413.826, 1409.216, 1423.786, 1406.376, 24513.0], ["2026-04-17", 1346.376, 1353.616, 1367.376, 1346.246, 96825.0], ["2026-04-20", 1349.376, 1357.266, 1360.316, 1346.376, 36451.0], ["2026-04-21", 1357.376, 1358.386, 1366.276, 1356.376, 21754.0], ["2026-04-22", 1361.376, 1355.876, 1365.376, 1351.356, 26916.0], ["2026-04-23", 1354.376, 1365.376, 1366.076, 1351.476, 37701.0], ["2026-04-24", 1359.476, 1404.866, 1405.256, 1359.476, 55455.0], ["2026-04-27", 1366.376, 1349.576, 1366.376, 1348.576, 72798.0], ["2026-04-28", 1348.376, 1351.376, 1355.766, 1346.486, 34004.0], ["2026-04-29", 1351.376, 1347.546, 1356.126, 1346.656, 34813.0], ["2026-04-30", 1346.376, 1331.166, 1347.546, 1326.376, 52753.0], ["2026-05-06", 1311.476, 1321.376, 1325.376, 1306.426, 47806.0], ["2026-05-07", 1321.376, 1317.426, 1334.376, 1316.386, 40461.0], ["2026-05-08", 1318.036, 1319.366, 1329.146, 1316.376, 33369.0], ["2026-05-11", 1319.266, 1307.706, 1319.266, 1307.376, 57135.0], ["2026-05-12", 1308.376, 1300.926, 1309.956, 1296.876, 50837.0], ["2026-05-13", 1300.876, 1290.466, 1304.976, 1284.376, 56968.0], ["2026-05-14", 1284.376, 1288.546, 1315.436, 1281.556, 55244.0], ["2026-05-15", 1281.526, 1279.326, 1285.656, 1273.486, 58184.0], ["2026-05-18", 1282.376, 1269.376, 1289.056, 1265.986, 49661.0], ["2026-05-19", 1268.276, 1270.676, 1276.366, 1264.376, 43255.0], ["2026-05-20", 1267.376, 1261.376, 1279.366, 1260.376, 47487.0], ["2026-05-21", 1259.356, 1257.376, 1269.896, 1257.376, 38868.0], ["2026-05-22", 1257.326, 1236.576, 1258.286, 1236.496, 49157.0], ["2026-05-25", 1233.376, 1232.256, 1251.166, 1223.376, 46353.0], ["2026-05-26", 1231.726, 1219.756, 1236.266, 1216.386, 45932.0], ["2026-05-27", 1214.396, 1249.376, 1265.376, 1196.476, 82728.0], ["2026-05-28", 1236.376, 1222.356, 1250.376, 1217.376, 45890.0], ["2026-05-29", 1216.976, 1272.376, 1275.376, 1216.376, 76478.0], ["2026-06-01", 1273.376, 1255.976, 1273.376, 1247.686, 43845.0], ["2026-06-02", 1252.376, 1253.596, 1272.736, 1247.376, 36362.0], ["2026-06-03", 1250.376, 1228.286, 1250.376, 1222.376, 52477.0], ["2026-06-04", 1225.366, 1214.376, 1235.366, 1213.066, 33506.0], ["2026-06-05", 1224.376, 1219.236, 1229.376, 1214.116, 31304.0], ["2026-06-08", 1218.376, 1209.356, 1224.376, 1206.376, 30828.0], ["2026-06-09", 1209.366, 1202.376, 1209.376, 1198.926, 27860.0], ["2026-06-10", 1198.456, 1222.256, 1228.376, 1196.586, 39244.0], ["2026-06-11", 1218.496, 1225.376, 1229.256, 1213.286, 25352.0], ["2026-06-12", 1217.556, 1238.286, 1241.376, 1211.386, 50495.0], ["2026-06-15", 1239.076, 1217.476, 1239.076, 1216.476, 41586.0], ["2026-06-16", 1213.386, 1202.046, 1214.256, 1201.376, 34970.0], ["2026-06-17", 1204.376, 1186.376, 1206.146, 1184.936, 44803.0], ["2026-06-18", 1181.376, 1161.376, 1185.246, 1157.596, 57472.0], ["2026-06-22", 1160.686, 1187.786, 1199.176, 1151.376, 58251.0], ["2026-06-23", 1185.376, 1168.826, 1210.376, 1163.376, 58004.0], ["2026-06-24", 1169.026, 1154.056, 1188.246, 1153.886, 45335.0], ["2026-06-25", 1153.376, 1158.476, 1173.376, 1146.376, 48446.0], ["2026-06-26", 1173.4, 1143.03, 1173.4, 1142.5, 50066.0], ["2026-06-29", 1143.4, 1169.36, 1189.4, 1125.41, 66878.0], ["2026-06-30", 1161.4, 1159.89, 1170.07, 1150.4, 39608.0], ["2026-07-01", 1154.5, 1167.41, 1171.2, 1140.73, 42474.0], ["2026-07-02", 1167.41, 1177.4, 1189.92, 1164.91, 50870.0], ["2026-07-03", 1179.64, 1168.85, 1184.54, 1159.4, 34268.0], ["2026-07-06", 1160.4, 1181.31, 1189.4, 1154.4, 40970.0], ["2026-07-07", 1174.4, 1163.2, 1176.4, 1162.51, 27365.0], ["2026-07-08", 1163.17, 1173.7, 1175.38, 1151.4, 25776.0], ["2026-07-09", 1165.4, 1156.59, 1166.39, 1152.4, 34096.0], ["2026-07-10", 1156.6, 1179.38, 1179.38, 1144.68, 52213.0], ["2026-07-13", 1171.52, 1185.39, 1189.4, 1164.59, 41983.0], ["2026-07-14", 1183.39, 1189.28, 1201.27, 1179.4, 43527.0], ["2026-07-15", 1178.06, 1225.46, 1231.0, 1173.06, 71944.0], ["2026-07-16", 1226.4, 1233.39, 1242.37, 1219.45, 47611.0], ["2026-07-17", 1243.41, 1227.4, 1243.73, 1213.38, 58417.0], ["2026-07-20", 1244.4, 1301.9, 1303.4, 1240.4, 106151.0], ["2026-07-21", 1313.38, 1282.4, 1319.1, 1271.27, 77148.0], ["2026-07-22", 1274.4, 1279.4, 1282.4, 1257.64, 65181.0], ["2026-07-23", 1274.2, 1266.41, 1277.4, 1259.83, 33918.0], ["2026-07-24", 1279.4, 1271.81, 1283.61, 1260.6, 35699.0], ["2026-07-27", 1282.4, 1263.9, 1282.4, 1253.98, 31990.0], ["2026-07-28", 1273.4, 1294.4, 1294.4, 1263.92, 53135.0], ["2026-07-29", 1308.23, 1295.4, 1317.88, 1286.46, 62330.0], ["2026-07-30", 1297.4, 1336.16, 1336.4, 1296.4, 71873.0], ["2026-07-31", 1304.43, 1325.0, 1330.12, 1300.17, 55128.0], ["2026-08-03", 1325.0, 1333.38, 1337.75, 1320.4, 36147.0], ["2026-08-04", 1324.46, 1302.76, 1325.34, 1302.76, 37450.0], ["2026-08-05", 1302.76, 1280.85, 1308.2, 1277.9, 42689.0], ["2026-08-06", 1284.4, 1282.95, 1288.8, 1274.41, 25463.0], ["2026-08-07", 1283.06, 1283.62, 1289.68, 1275.4, 24976.0], ["2026-08-10", 1299.4, 1323.26, 1334.37, 1292.48, 62686.0], ["2026-08-11", 1322.4, 1320.9, 1327.05, 1312.4, 27073.0], ["2026-08-12", 1320.9, 1317.4, 1331.28, 1306.91, 35060.0], ["2026-08-13", 1312.4, 1329.69, 1334.0, 1311.4, 32353.0], ["2026-08-14", 1329.4, 1316.39, 1333.4, 1312.54, 29853.0], ["2026-08-17", 1269.4, 1267.49, 1275.4, 1254.74, 78430.0], ["2026-08-18", 1265.4, 1272.39, 1277.3, 1259.57, 38723.0], ["2026-08-19", 1274.4, 1282.28, 1283.28, 1264.9, 37548.0], ["2026-08-20", 1274.2, 1265.9, 1281.28, 1265.4, 25332.0], ["2026-08-21", 1265.9, 1247.23, 1265.9, 1246.41, 33472.0], ["2026-08-24", 1245.41, 1279.06, 1288.2, 1244.73, 48440.0], ["2026-08-25", 1286.29, 1278.4, 1291.4, 1275.51, 21111.0], ["2026-08-26", 1274.4, 1277.2, 1288.85, 1269.4, 21731.0], ["2026-08-27", 1278.4, 1266.7, 1279.4, 1262.4, 24767.0], ["2026-08-28", 1263.4, 1271.8, 1272.29, 1262.4, 16126.0], ["2026-08-31", 1272.39, 1273.92, 1279.4, 1260.4, 23248.0], ["2026-09-01", 1269.4, 1273.96, 1282.39, 1260.5, 32664.0], ["2026-09-02", 1277.2, 1271.9, 1277.4, 1265.6, 20308.0], ["2026-09-03", 1271.9, 1273.28, 1279.4, 1267.42, 17748.0], ["2026-09-04", 1270.28, 1304.4, 1313.26, 1270.0, 45416.0], ["2026-09-07", 1298.4, 1290.41, 1308.0, 1287.06, 25250.0], ["2026-09-08", 1292.4, 1283.7, 1297.4, 1283.45, 17534.0], ["2026-09-09", 1279.41, 1265.28, 1283.7, 1261.08, 32226.0], ["2026-09-10", 1265.4, 1259.53, 1269.39, 1256.4, 18900.0], ["2026-09-11", 1259.55, 1249.56, 1260.55, 1237.41, 34801.0], ["2026-09-14", 1251.67, 1252.36, 1259.93, 1244.76, 16571.0], ["2026-09-15", 1255.4, 1247.15, 1258.9, 1245.68, 13762.0], ["2026-09-16", 1248.33, 1232.4, 1249.38, 1228.5, 26235.0], ["2026-09-17", 1232.38, 1241.38, 1242.0, 1228.4, 17554.0], ["2026-09-18", 1237.39, 1231.52, 1240.28, 1230.5, 24891.0], ["2026-09-21", 1233.4, 1226.97, 1234.35, 1225.2, 25017.0], ["2026-09-22", 1226.55, 1228.2, 1240.28, 1222.5, 24573.0], ["2026-09-23", 1229.43, 1225.64, 1245.9, 1225.29, 30981.0], ["2026-09-24", 1224.41, 1211.4, 1230.53, 1205.45, 31239.0], ["2026-09-28", 1210.4, 1218.28, 1218.41, 1202.5, 28218.0], ["2026-09-29", 1219.0, 1209.98, 1220.27, 1205.28, 26366.0], ["2026-09-30", 1213.93, 1233.02, 1242.4, 1210.45, 38331.0], ["2026-10-08", 1227.3, 1230.19, 1232.4, 1216.4, 25168.0], ["2026-10-09", 1229.82, 1237.4, 1256.4, 1229.82, 35111.0], ["2026-10-12", 1237.35, 1262.4, 1262.4, 1235.4, 31556.0], ["2026-10-13", 1261.4, 1249.29, 1262.88, 1242.51, 26573.0], ["2026-10-14", 1244.5, 1260.4, 1261.15, 1240.4, 23773.0], ["2026-10-15", 1260.4, 1287.37, 1292.16, 1256.4, 57677.0], ["2026-10-16", 1285.97, 1303.4, 1304.28, 1276.08, 38502.0], ["2026-10-19", 1296.9, 1299.37, 1323.0, 1295.4, 39729.0], ["2026-10-20", 1295.41, 1306.28, 1309.4, 1290.54, 34136.0], ["2026-10-21", 1306.28, 1284.09, 1306.38, 1276.76, 33514.0], ["2026-10-22", 1277.61, 1292.89, 1296.4, 1270.4, 42491.0], ["2026-10-23", 1286.24, 1309.4, 1318.28, 1284.4, 57686.0], ["2026-10-26", 1299.8, 1324.38, 1324.4, 1299.19, 41599.0], ["2026-10-27", 1318.28, 1330.3, 1331.4, 1312.41, 38669.0], ["2026-10-28", 1329.38, 1305.15, 1329.38, 1297.0, 38805.0], ["2026-10-29", 1324.39, 1328.4, 1330.4, 1304.41, 42992.0], ["2026-10-30", 1337.4, 1366.45, 1367.77, 1327.38, 59927.0], ["2026-11-02", 1384.4, 1413.5, 1421.4, 1369.42, 82691.0], ["2026-11-03", 1424.4, 1454.4, 1454.4, 1409.5, 74121.0], ["2026-11-04", 1444.4, 1420.84, 1455.0, 1413.4, 65434.0], ["2026-11-05", 1421.1, 1426.4, 1440.4, 1404.4, 46712.0], ["2026-11-06", 1424.4, 1427.4, 1432.12, 1410.4, 42848.0], ["2026-11-09", 1414.46, 1419.39, 1424.39, 1409.48, 24801.0], ["2026-11-10", 1412.63, 1413.4, 1418.9, 1405.66, 23038.0], ["2026-11-11", 1419.4, 1376.7, 1420.02, 1376.4, 39848.0], ["2026-11-12", 1369.53, 1384.67, 1385.4, 1362.51, 32373.0], ["2026-11-13", 1378.4, 1409.66, 1412.09, 1368.4, 41780.0], ["2026-11-16", 1400.7, 1428.3, 1429.33, 1399.4, 39967.0], ["2026-11-17", 1433.28, 1432.1, 1436.0, 1412.11, 35116.0], ["2026-11-18", 1424.4, 1417.06, 1430.4, 1406.1, 29847.0], ["2026-11-19", 1416.4, 1434.61, 1439.39, 1406.5, 42692.0], ["2026-11-20", 1425.29, 1460.15, 1463.49, 1398.3, 67229.0], ["2026-11-23", 1449.75, 1413.4, 1452.4, 1402.4, 56976.0], ["2026-11-24", 1399.4, 1434.4, 1437.66, 1394.4, 42924.0], ["2026-11-25", 1432.4, 1449.24, 1454.4, 1421.4, 46674.0], ["2026-11-26", 1444.4, 1443.4, 1447.4, 1430.4, 32408.0], ["2026-11-27", 1444.39, 1446.76, 1455.81, 1427.39, 39808.0], ["2026-11-30", 1439.4, 1439.9, 1464.4, 1430.76, 47754.0], ["2026-12-01", 1438.73, 1455.46, 1460.83, 1424.5, 38560.0], ["2026-12-02", 1444.98, 1456.18, 1469.14, 1436.4, 39828.0], ["2026-12-03", 1451.42, 1459.4, 1459.4, 1440.4, 29834.0], ["2026-12-04", 1464.28, 1487.4, 1492.91, 1447.2, 57515.0], ["2026-12-07", 1492.4, 1507.28, 1507.28, 1481.9, 43230.0], ["2026-12-08", 1509.4, 1476.4, 1509.4, 1476.4, 40335.0], ["2026-12-09", 1484.4, 1497.4, 1503.9, 1477.5, 31394.0], ["2026-12-10", 1494.4, 1499.92, 1507.4, 1485.2, 28976.0], ["2026-12-11", 1513.08, 1516.4, 1524.4, 1485.0, 49685.0], ["2026-12-14", 1509.4, 1514.2, 1524.29, 1507.41, 27609.0], ["2026-12-15", 1510.2, 1499.4, 1533.13, 1495.3, 36887.0], ["2026-12-16", 1495.51, 1488.42, 1503.25, 1478.28, 28209.0], ["2026-12-17", 1482.4, 1486.4, 1498.5, 1480.46, 23910.0], ["2026-12-18", 1490.0, 1516.44, 1522.0, 1486.6, 33470.0], ["2026-12-21", 1517.17, 1500.93, 1526.5, 1492.1, 29174.0], ["2026-12-22", 1500.0, 1530.0, 1533.0, 1494.0, 37488.0], ["2026-12-23", 1527.0, 1535.84, 1539.75, 1519.11, 30461.0], ["2026-12-24", 1529.57, 1526.75, 1538.0, 1518.0, 20362.0], ["2026-12-25", 1518.75, 1531.49, 1537.7, 1518.0, 20681.0], ["2026-12-28", 1531.03, 1528.0, 1548.58, 1519.0, 27727.0], ["2026-12-29", 1528.0, 1532.0, 1542.0, 1523.0, 23102.0], ["2026-12-30", 1531.88, 1568.0, 1575.0, 1529.0, 41655.0], ["2026-12-31", 1567.9, 1568.0, 1576.0, 1555.88, 28825.0]];
+const MIN_SH = {"pts": [3578.37, 3583.81, 3585.09, 3584.09, 3583.04, 3582.95, 3583.7, 3586.47, 3586.78, 3588.9, 3587.69, 3587.28, 3583.28, 3583.09, 3583.88, 3585.13, 3582.25, 3582.37, 3582.97, 3582.89, 3581.57, 3579.74, 3581.54, 3581.69, 3581.36, 3581.03, 3582.07, 3580.1, 3579.91, 3581.67, 3581.69, 3581.33, 3581.1, 3578.46, 3578.83, 3579.15, 3578.39, 3578.31, 3578.41, 3579.23, 3579.26, 3580.43, 3579.82, 3579.92, 3579.84, 3578.83, 3580.81, 3580.8, 3582.8, 3580.87, 3581.58, 3581.49, 3582.18, 3583.25, 3581.33, 3581.65, 3580.29, 3581.31, 3580.75, 3579.73, 3581.12, 3578.99, 3580.59, 3579.45, 3581.17, 3580.35, 3580.48, 3581.31, 3582.04, 3582.87, 3583.54, 3584.01, 3584.41, 3584.96, 3585.12, 3586.55, 3590.37, 3590.15, 3591.91, 3591.95, 3590.34, 3591.94, 3595.61, 3594.41, 3595.08, 3594.63, 3596.59, 3595.4, 3595.17, 3596.28, 3593.21, 3594.2, 3594.13, 3594.64, 3593.36, 3594.16, 3593.45, 3592.92, 3592.4, 3591.82, 3592.93, 3592.87, 3593.24, 3592.83, 3591.48, 3591.2, 3591.16, 3591.04, 3591.75, 3590.27, 3589.25, 3588.71, 3589.25, 3589.04, 3590.38, 3590.66, 3588.91, 3588.06, 3588.82, 3590.51, 3589.09, 3589.09, 3589.76, 3591.42, 3590.87, 3589.76, 3590.24, 3589.81, 3589.67, 3589.86, 3590.9, 3590.86, 3591.19, 3591.68, 3591.79, 3589.74, 3590.17, 3590.69, 3591.9, 3592.87, 3592.54, 3592.98, 3593.47, 3593.86, 3592.97, 3593.64, 3594.19, 3592.99, 3593.13, 3592.91, 3592.91, 3592.42, 3591.17, 3592.25, 3593.62, 3593.82, 3594.37, 3594.83, 3593.35, 3594.12, 3594.27, 3595.27, 3594.65, 3596.13, 3595.36, 3595.79, 3596.22, 3597.13, 3596.42, 3596.33, 3596.14, 3597.44, 3597.51, 3599.52, 3600.32, 3601.39, 3602.31, 3603.54, 3602.5, 3603.03, 3602.35, 3603.42, 3603.95, 3601.46, 3602.34, 3604.69, 3605.16, 3606.32, 3607.85, 3610.09, 3610.49, 3610.98, 3608.26, 3608.35, 3609.25, 3609.02, 3609.64, 3610.66, 3613.27, 3612.93, 3611.74, 3612.21, 3612.84, 3613.67, 3615.16, 3615.47, 3614.39, 3612.66, 3611.16, 3612.01, 3611.91, 3610.85, 3610.17, 3610.66, 3610.93, 3611.87, 3611.11, 3611.54, 3610.01, 3610.22, 3609.98, 3610.29, 3608.99, 3607.44, 3607.89, 3607.24, 3607.03, 3606.78, 3606.17, 3606.34, 3606.62, 3609.89, 3613.45, 3613.12, 3614.44, 3613.84, 3612.11, 3612.05, 3610.54, 3611.04, 3611.04, 3610.97], "pre": 3583.57};
+const MIN_SZ = {"pts": [10301.85, 10321.02, 10340.14, 10343.81, 10346.88, 10350.74, 10341.62, 10357.65, 10367.44, 10371.39, 10375.69, 10375.94, 10365.66, 10363.14, 10365.59, 10362.97, 10354.18, 10355.15, 10367.25, 10368.69, 10370.87, 10359.97, 10356.43, 10367.74, 10372.54, 10368.94, 10380.04, 10368.25, 10362.81, 10365.65, 10368.2, 10361.71, 10368.98, 10369.94, 10372.15, 10371.17, 10367.98, 10367.19, 10373.4, 10370.74, 10373.39, 10385.85, 10386.51, 10390.2, 10387.29, 10387.72, 10401.87, 10406.22, 10416.14, 10407.71, 10407.52, 10406.7, 10410.83, 10408.87, 10399.48, 10404.0, 10398.19, 10403.11, 10396.83, 10391.63, 10392.25, 10382.41, 10379.67, 10384.22, 10387.9, 10372.36, 10375.81, 10375.72, 10371.55, 10370.67, 10375.98, 10390.51, 10392.24, 10403.41, 10407.73, 10414.39, 10437.43, 10433.78, 10438.82, 10442.77, 10434.57, 10438.47, 10451.32, 10448.34, 10447.53, 10446.86, 10454.04, 10455.91, 10460.06, 10465.32, 10454.14, 10454.15, 10455.94, 10456.36, 10448.0, 10447.77, 10451.4, 10448.43, 10440.67, 10436.8, 10444.04, 10442.14, 10442.18, 10437.65, 10429.33, 10424.2, 10426.24, 10421.44, 10427.46, 10422.26, 10416.79, 10412.85, 10416.39, 10420.96, 10425.39, 10428.76, 10417.83, 10414.15, 10421.29, 10432.55, 10423.7, 10423.7, 10427.42, 10426.75, 10416.19, 10412.66, 10413.9, 10405.13, 10402.17, 10405.73, 10410.14, 10409.75, 10409.97, 10413.47, 10415.3, 10399.03, 10402.18, 10404.49, 10411.91, 10420.35, 10415.75, 10417.64, 10421.02, 10419.17, 10417.25, 10420.06, 10423.08, 10420.97, 10417.44, 10413.92, 10409.42, 10405.21, 10401.44, 10408.11, 10414.11, 10416.6, 10426.76, 10425.28, 10420.49, 10422.24, 10422.15, 10427.15, 10428.33, 10435.47, 10434.73, 10435.85, 10439.11, 10438.44, 10438.3, 10438.12, 10435.46, 10442.5, 10440.92, 10444.61, 10446.75, 10449.81, 10451.91, 10466.58, 10461.23, 10461.46, 10464.38, 10465.09, 10470.99, 10462.13, 10465.01, 10481.77, 10482.72, 10485.39, 10495.98, 10506.77, 10503.69, 10502.85, 10490.68, 10487.67, 10493.95, 10496.89, 10500.74, 10505.96, 10511.4, 10510.47, 10504.44, 10501.83, 10505.58, 10505.88, 10512.03, 10515.11, 10511.28, 10505.9, 10501.73, 10501.84, 10500.1, 10495.07, 10494.39, 10500.42, 10497.08, 10496.68, 10488.99, 10493.04, 10490.18, 10487.74, 10485.73, 10484.07, 10480.33, 10478.1, 10484.87, 10482.57, 10480.56, 10481.97, 10483.72, 10483.9, 10487.33, 10493.1, 10498.23, 10498.16, 10501.2, 10502.6, 10502.89, 10502.4, 10501.82, 10501.67, 10501.67, 10497.77], "pre": 10324.18};
+const MIN_CY = {"pts": [2188.27, 2189.57, 2196.15, 2197.56, 2197.39, 2197.56, 2195.2, 2198.77, 2202.18, 2202.7, 2203.01, 2203.11, 2200.8, 2197.78, 2196.8, 2196.34, 2192.47, 2192.45, 2196.4, 2197.2, 2198.6, 2195.17, 2193.03, 2196.46, 2199.14, 2197.47, 2200.35, 2195.74, 2193.19, 2193.66, 2194.23, 2192.04, 2194.51, 2195.78, 2196.86, 2195.99, 2194.25, 2193.95, 2196.09, 2195.26, 2196.3, 2200.77, 2200.26, 2201.2, 2200.02, 2200.56, 2204.59, 2205.99, 2209.03, 2206.3, 2206.6, 2206.5, 2207.72, 2206.89, 2203.49, 2205.16, 2203.98, 2205.4, 2203.16, 2202.51, 2202.36, 2199.39, 2198.88, 2199.79, 2200.46, 2195.04, 2195.99, 2195.72, 2194.16, 2193.61, 2195.72, 2199.57, 2199.81, 2203.03, 2204.91, 2206.61, 2212.12, 2210.73, 2210.51, 2211.61, 2209.98, 2210.47, 2213.49, 2212.69, 2212.34, 2212.07, 2214.1, 2214.3, 2215.7, 2217.06, 2213.75, 2214.16, 2214.82, 2214.94, 2213.16, 2212.3, 2213.96, 2212.86, 2210.28, 2208.75, 2211.07, 2210.66, 2211.02, 2208.77, 2206.14, 2204.88, 2205.44, 2203.44, 2205.53, 2203.66, 2202.13, 2201.59, 2203.15, 2204.59, 2205.56, 2205.97, 2203.43, 2202.13, 2204.4, 2207.88, 2205.6, 2205.6, 2206.84, 2206.29, 2203.56, 2202.07, 2202.55, 2200.75, 2200.28, 2202.01, 2202.8, 2203.42, 2203.73, 2204.87, 2205.15, 2200.45, 2202.02, 2202.71, 2205.14, 2207.41, 2205.4, 2205.53, 2206.46, 2205.35, 2204.91, 2205.57, 2206.44, 2205.98, 2205.16, 2204.2, 2202.81, 2201.46, 2200.8, 2202.46, 2203.8, 2204.49, 2207.25, 2206.19, 2204.72, 2205.19, 2205.16, 2206.55, 2206.54, 2208.4, 2208.28, 2208.59, 2210.25, 2209.35, 2209.28, 2209.3, 2208.28, 2210.07, 2209.78, 2210.63, 2211.93, 2212.69, 2212.76, 2216.97, 2215.68, 2215.54, 2216.18, 2216.04, 2217.56, 2215.38, 2216.37, 2220.92, 2222.03, 2222.8, 2225.86, 2229.54, 2228.14, 2227.57, 2224.3, 2223.87, 2226.64, 2228.04, 2230.35, 2231.59, 2233.59, 2233.04, 2230.69, 2228.96, 2229.64, 2229.62, 2231.11, 2232.17, 2230.21, 2229.01, 2227.88, 2228.28, 2227.2, 2225.57, 2225.79, 2226.84, 2226.36, 2225.64, 2223.48, 2225.3, 2224.8, 2223.7, 2222.5, 2221.9, 2221.02, 2221.24, 2223.76, 2223.38, 2222.62, 2223.29, 2223.76, 2223.36, 2225.18, 2226.13, 2227.34, 2226.75, 2227.92, 2227.59, 2227.88, 2228.07, 2227.7, 2227.7, 2227.7, 2227.2], "pre": 2195.34};
+const MIN_MT = {"pts": [1567.9, 1573.0, 1567.89, 1564.24, 1569.0, 1569.93, 1564.84, 1567.5, 1565.01, 1567.16, 1567.01, 1565.78, 1564.6, 1567.0, 1569.67, 1568.79, 1570.0, 1570.5, 1569.27, 1567.95, 1566.99, 1564.86, 1565.2, 1564.0, 1564.28, 1565.6, 1562.5, 1564.0, 1564.0, 1566.31, 1566.19, 1567.0, 1565.55, 1563.34, 1563.8, 1565.1, 1564.04, 1565.96, 1564.08, 1565.59, 1564.84, 1563.27, 1564.86, 1563.0, 1563.58, 1562.63, 1561.57, 1561.0, 1562.05, 1560.08, 1561.22, 1561.21, 1561.24, 1563.77, 1563.81, 1564.0, 1562.0, 1562.03, 1561.98, 1561.24, 1562.21, 1563.62, 1565.98, 1565.4, 1566.0, 1568.0, 1568.8, 1567.99, 1567.0, 1567.96, 1567.39, 1567.39, 1566.24, 1564.58, 1564.58, 1562.6, 1562.08, 1562.75, 1562.81, 1562.13, 1559.99, 1560.65, 1560.73, 1561.34, 1561.04, 1561.76, 1561.99, 1560.03, 1559.1, 1558.86, 1557.0, 1558.02, 1558.58, 1561.35, 1559.91, 1560.72, 1558.01, 1557.88, 1559.75, 1559.9, 1558.07, 1558.0, 1558.28, 1559.95, 1558.8, 1558.2, 1558.88, 1559.88, 1560.9, 1560.28, 1560.66, 1560.53, 1559.26, 1559.1, 1559.14, 1559.21, 1559.65, 1559.8, 1557.75, 1557.77, 1557.25, 1557.25, 1556.01, 1557.0, 1558.0, 1558.82, 1558.64, 1557.91, 1560.01, 1559.63, 1559.14, 1560.36, 1561.0, 1562.64, 1563.0, 1563.78, 1564.88, 1565.6, 1564.96, 1563.96, 1564.16, 1566.28, 1565.39, 1565.97, 1566.5, 1566.0, 1565.0, 1562.22, 1563.65, 1563.39, 1563.15, 1564.9, 1565.9, 1564.94, 1563.72, 1564.59, 1564.46, 1564.9, 1565.7, 1564.02, 1565.56, 1565.15, 1564.83, 1565.09, 1565.09, 1565.22, 1564.47, 1564.02, 1564.86, 1564.83, 1564.2, 1564.24, 1565.0, 1563.75, 1565.0, 1565.22, 1566.0, 1565.09, 1565.1, 1565.88, 1563.54, 1565.53, 1563.64, 1564.9, 1565.62, 1563.3, 1563.84, 1565.68, 1563.54, 1565.68, 1564.37, 1566.15, 1566.14, 1567.73, 1567.7, 1568.0, 1568.23, 1568.69, 1569.75, 1568.63, 1569.62, 1569.59, 1569.99, 1569.98, 1571.44, 1571.49, 1570.03, 1569.21, 1570.0, 1570.1, 1570.1, 1568.06, 1568.88, 1569.5, 1569.96, 1569.88, 1569.0, 1570.0, 1568.96, 1569.79, 1567.92, 1568.01, 1567.88, 1568.02, 1569.24, 1569.41, 1568.9, 1568.01, 1567.65, 1568.18, 1568.99, 1570.0, 1572.15, 1572.55, 1574.27, 1574.4, 1573.38, 1571.8, 1571.0, 1571.0, 1571.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0, 1568.0], "pre": 1568.0};
+const BOOK = {"bid": [[1568.0, 323], [1567.85, 100], [1567.79, 100], [1567.68, 100], [1567.66, 300]], "ask": [[1568.12, 200], [1568.18, 300], [1569.03, 100], [1569.12, 100], [1569.88, 100]], "turnover": "", "pe": "", "mcap": "", "floatcap": ""};
+const SPARKS = {"sh600519": [1516.4, 1514.2, 1499.4, 1488.42, 1486.4, 1516.44, 1500.93, 1530.0, 1535.84, 1526.75, 1531.49, 1528.0, 1532.0, 1568.0, 1568.0], "sz000002": [3.03, 3.07, 2.99, 2.96, 2.98, 2.98, 2.96, 2.91, 2.8, 2.72, 2.53, 2.45, 2.4, 2.38, 2.31], "sh601318": [54.98, 54.8, 53.4, 53.42, 53.46, 53.69, 53.81, 54.26, 54.9, 54.3, 54.93, 55.1, 55.33, 56.22, 56.66], "bj920002": [42.18]};
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// 视图切换
+const titles = {
+  board:['自选工作台','自选股实时行情 · 一目了然的价格区间与涨跌分布'],
+  kline:['K 线详情','前复权日/周/月 K · 分时切换 · 原生五档盘口'],
+  hold:['持仓组合','收益归因 · 持仓分布 · 直观的加仓表单'],
+  ball:['浮动球组件','桌面浮窗视觉与交互重设计 · 让悬停和菜单也有质感'],
+  spec:['设计规范','色彩令牌 · 字体圆角 · Qt 重构映射方案']
+};
+$$('.nav-item').forEach(n => n.onclick = () => {
+  $$('.nav-item').forEach(x=>x.classList.remove('active'));
+  n.classList.add('active');
+  const v = n.dataset.view;
+  $$('.view').forEach(x=>x.classList.remove('active'));
+  $('#view-'+v).classList.add('active');
+  $('#pageTitle').textContent = titles[v][0];
+  $('#pageSub').textContent = titles[v][1];
+  if (v==='kline') setTimeout(drawMainK, 30);
+  if (v==='board') { drawMiniIndex(); drawSparks(); }
+});
+
+// 主题切换
+$('#themeBtn').onclick = () => {
+  const html = document.documentElement;
+  const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+  html.dataset.theme = next;
+  $('#themeBtn').textContent = next === 'dark' ? '切换浅色「云白」' : '切换深色「星夜」';
+  drawSparks(); drawMiniIndex(); drawMainK(); renderSwatches();
+};
+
+// Sparkline SVG
+function sparkSVG(values, colorVar, w=116, h=52, fill=true){
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = (max-min) || 1;
+  const pts = values.map((v,i)=>[2 + (w-4)*i/(values.length-1), h-5 - (h-10)*(v-min)/span]);
+  const col = css(colorVar);
+  const id = 'sg'+Math.random().toString(36).slice(2,8);
+  const line = pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${col}" stop-opacity="0.28"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${fill?`<polygon points="${pts[0][0].toFixed(1)},${h} ${line} ${pts[pts.length-1][0].toFixed(1)},${h}" fill="url(#${id})"/>`:''}
+    <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// 三大指数卡
+function buildIdx(){
+  const cards = [
+    ['上证指数','sh000001',3610.97,0.76,MIN_SH],
+    ['深证成指','sz399001',10497.77,1.68,MIN_SZ],
+    ['创业板指','sz399006',2227.20,1.45,MIN_CY]
+  ];
+  $('#idxCards').innerHTML = cards.map(([n,c,v,p,m])=>`
+    <div class="card idx-card">
+      <div>
+        <div class="idx-name">${n}<span class="idx-tag">${c}</span></div>
+        <div class="idx-val">${v.toFixed(2)}</div>
+        <span class="pill up">+${p.toFixed(2)}% ↗</span>
+      </div>
+      ${sparkSVG(m.pts, p>=0?'--up':'--down', 122, 64)}
+    </div>`).join('');
+}
+
+// 自选表
+const WATCH = [
+  {code:'sh600519',name:'贵州茅台',m:'SH',mc:'mkt-sh',price:1568.00,chg:0.00,hi:1576,lo:1555.88,vol:'2.88万手',key:'sh600519'},
+  {code:'sz000002',name:'万 科Ａ',m:'SZ',mc:'mkt-sz',price:2.31,chg:-2.94,hi:2.36,lo:2.31,vol:'215.43万手',key:'sz000002'},
+  {code:'sh601318',name:'中国平安',m:'SH',mc:'mkt-sh',price:56.66,chg:0.78,hi:56.78,lo:56.05,vol:'64.08万手',key:'sh601318'},
+  {code:'bj920002',name:'万达轴承',m:'BJ',mc:'mkt-bj',price:42.18,chg:1.08,hi:42.58,lo:40.86,vol:'8511手',key:'bj920002'}
+];
+function buildWatch(){
+  $('#watchBody').innerHTML = WATCH.map(w=>{
+    const pos = Math.min(98, Math.max(2, (w.price-w.lo)/((w.hi-w.lo)||1)*100));
+    const cls = w.chg>0?'up':(w.chg<0?'down':'flat');
+    return `<tr>
+      <td><div class="s-name">${w.name}</div><div class="s-code"><span class="mkt-badge ${w.mc}">${w.m}</span>${w.code}</div></td>
+      <td style="font-weight:600;font-size:14px">${w.price.toFixed(2)}</td>
+      <td><span class="pill ${cls}">${w.chg>0?'+':''}${w.chg.toFixed(2)}%</span></td>
+      <td><div class="range-wrap"><div class="range-track"><div class="range-dot" style="left:${pos}%;background:${w.chg>=0?css('--up'):css('--down')}"></div></div><div class="range-lbl"><span>${w.lo}</span><span>${w.hi}</span></div></div></td>
+      <td class="spark-cell" data-key="${w.key}"></td>
+      <td class="mut-t">${w.vol}</td>
+    </tr>`;
+  }).join('');
+  drawSparks();
+}
+function drawSparks(){
+  $$('.spark-cell').forEach(td=>{
+    const arr = SPARKS[td.dataset.key];
+    td.innerHTML = sparkSVG(arr, arr[arr.length-1]>=arr[0]?'--up':'--down', 104, 36);
+  });
+}
+
+function drawMiniIndex(){
+  drawMinute($('#miniIndex'), MIN_SH.pts, MIN_SH.pre, true);
+}
+
+// 分时绘制
+function drawMinute(cv, pts, pre, small){
+  const dpr = window.devicePixelRatio||1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w*dpr; cv.height = h*dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr,dpr);
+  const padL = small?4:10, padR = small?10:64, padT = 14, padB = small?6:24;
+  let hi = Math.max(...pts, pre), lo = Math.min(...pts, pre);
+  const sp = Math.max(hi-lo, pre*0.002); hi += sp*0.1; lo -= sp*0.1;
+  const x = i => padL + (w-padL-padR)*i/(pts.length-1);
+  const y = v => padT + (h-padT-padB)*(1-(v-lo)/(hi-lo));
+  ctx.strokeStyle = css('--border'); ctx.lineWidth = 1;
+  for(let i=0;i<4;i++){const gy=padT+(h-padT-padB)*i/3; ctx.beginPath();ctx.moveTo(padL,gy);ctx.lineTo(w-padR,gy);ctx.stroke();}
+  ctx.setLineDash([4,4]); ctx.strokeStyle = css('--faint');
+  ctx.beginPath(); ctx.moveTo(padL,y(pre)); ctx.lineTo(w-padR,y(pre)); ctx.stroke(); ctx.setLineDash([]);
+  const up = pts[pts.length-1]>=pre, col = up?css('--up'):css('--down');
+  const g = ctx.createLinearGradient(0,padT,0,h-padB);
+  g.addColorStop(0,col+'55'); g.addColorStop(1,col+'00');
+  ctx.beginPath(); ctx.moveTo(x(0),y(pts[0]));
+  pts.forEach((v,i)=>ctx.lineTo(x(i),y(v)));
+  ctx.lineTo(x(pts.length-1),h-padB); ctx.lineTo(x(0),h-padB); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); pts.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+  ctx.strokeStyle=col; ctx.lineWidth=1.8; ctx.stroke();
+  // 最新价点
+  const lx=x(pts.length-1), ly=y(pts[pts.length-1]);
+  ctx.beginPath();ctx.arc(lx,ly,3.5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+  if(!small){
+    ctx.font='11px Inter,sans-serif'; ctx.fillStyle=css('--muted'); ctx.textAlign='left';
+    ctx.fillText(hi.toFixed(2), w-padR+6, padT+6);
+    ctx.fillText(pre.toFixed(2), w-padR+6, y(pre)+4);
+    ctx.fillText(lo.toFixed(2), w-padR+6, h-padB);
+    ctx.fillStyle=css('--faint');
+    ctx.fillText('09:30', padL, h-4);
+    ctx.textAlign='center'; ctx.fillText('11:30 / 13:00', (w-padL-padR)/2+padL, h-4);
+    ctx.textAlign='right'; ctx.fillText('15:00', w-padR, h-4);
+    // 最新价标签
+    ctx.fillStyle=col; const lbl=pts[pts.length-1].toFixed(2);
+    ctx.fillRect(w-padR+2, ly-10, 58, 20);
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(lbl, w-padR+31, ly+4);
+  }
+}
+
+// 数据聚合：日 -> 周 / 月
+function aggregate(bars, mode){
+  const groups = [];
+  let curKey = null;
+  for (const b of bars) {
+    const d = new Date(b[0]);
+    let key;
+    if (mode==='week'){ const dt=new Date(d); dt.setDate(d.getDate()+4-((d.getDay()+6)%7)); key = dt.toISOString().slice(0,10); }
+    else key = b[0].slice(0,7);
+    if (key!==curKey){ curKey=key; groups.push([b[0], b[1], b[2], b[3], b[4], b[5]]); }
+    else { const g=groups[groups.length-1]; g[2]=b[2]; g[3]=Math.max(g[3],b[3]); g[4]=Math.min(g[4],b[4]); g[5]+=b[5]; }
+  }
+  return groups;
+}
+
+const KSTATE = { period:'day', ma:true, vol:true };
+function setKLegend(){
+  const el = $('#klLegend');
+  if (KSTATE.period==='min'){ el.innerHTML = '<span>贵州茅台分时走势（12-31 真实分时数据）</span>'; return; }
+  const src = KSTATE.period==='day'?BARS:aggregate(BARS, KSTATE.period);
+  const last = src[src.length-1][2];
+  el.innerHTML = (KSTATE.ma?`
+    <span><i style="background:${css('--ma5')}"></i>MA5 1545.50</span>
+    <span><i style="background:${css('--ma10')}"></i>MA10 1533.74</span>
+    <span><i style="background:${css('--ma20')}"></i>MA20 1515.53</span>`:'<span>已隐藏均线</span>') + `<span style="margin-left:auto;color:var(--faint)">拖动平移 / 滚轮缩放 · 移入查看十字线数据</span>`;
+}
+function maCalc(src, n){
+  const out = [];
+  let s=0;
+  src.forEach((b,i)=>{ s+=b[2]; if(i>=n)s-=src[i-n][2]; out.push(i>=n-1?s/n:NaN); });
+  return out;
+}
+function drawMainK(){
+  const cv = $('#klCanvas');
+  const isMin = KSTATE.period==='min';
+  setKLegend();
+  if (isMin){ drawMinute(cv, MIN_MT.pts, MIN_MT.pre, false); return; }
+  const all = KSTATE.period==='day'?BARS:(KSTATE.period==='week'?aggregate(BARS,'week'):aggregate(BARS,'month'));
+  const N = KSTATE.period==='day'?120:(KSTATE.period==='week'?90:50);
+  const src = all.slice(Math.max(0, all.length-N));
+  const dpr = window.devicePixelRatio||1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width=w*dpr; cv.height=h*dpr;
+  const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+  const padL=8, padR=68, padT=16;
+  const volH = KSTATE.vol? h*0.2 : 0;
+  const priceB = h - volH - 26;
+  const priceH = priceB - padT;
+  let hi=-1e18, lo=1e18, mv=0;
+  src.forEach(b=>{hi=Math.max(hi,b[3]);lo=Math.min(lo,b[4]);mv=Math.max(mv,b[5]);});
+  const pad=(hi-lo)*0.08; hi+=pad; lo-=pad;
+  const cw=(w-padL-padR)/src.length;
+  const x = i=>padL + (i+0.5)*cw;
+  const y = v=>padT + priceH*(1-(v-lo)/(hi-lo));
+  // 网格与价格轴
+  ctx.font='11px Inter,sans-serif';
+  for(let i=0;i<=4;i++){
+    const gy=padT+priceH*i/4, val=hi-(hi-lo)*i/4;
+    ctx.strokeStyle=css('--border'); ctx.beginPath();ctx.moveTo(padL,gy);ctx.lineTo(w-padR,gy);ctx.stroke();
+    ctx.fillStyle=css('--muted'); ctx.textAlign='left'; ctx.fillText(val.toFixed(2), w-padR+8, gy+4);
+  }
+  // 蜡烛 + 量
+  const bw = Math.max(2, Math.min(16, cw*0.68));
+  src.forEach((b,i)=>{
+    const up=b[2]>=b[1], col=up?css('--up'):css('--down');
+    ctx.strokeStyle=col; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(x(i),y(b[3])); ctx.lineTo(x(i),y(b[4])); ctx.stroke();
+    const t=y(Math.max(b[1],b[2])), bh=Math.max(1.5,Math.abs(y(b[1])-y(b[2])));
+    if(up){ ctx.fillStyle=col; ctx.globalAlpha=0.22; ctx.fillRect(x(i)-bw/2,t,bw,bh); ctx.globalAlpha=1; ctx.strokeRect(x(i)-bw/2,t,bw,bh); }
+    else { ctx.fillStyle=col; ctx.fillRect(x(i)-bw/2,t,bw,bh); }
+    if(KSTATE.vol && mv>0){
+      const vh=volH*b[5]/mv;
+      ctx.fillStyle=col; ctx.globalAlpha=0.5;
+      ctx.fillRect(x(i)-bw/2, priceB+volH-vh, bw, vh); ctx.globalAlpha=1;
+    }
+  });
+  if(KSTATE.vol){
+    ctx.strokeStyle=css('--border');ctx.beginPath();ctx.moveTo(padL,priceB+3);ctx.lineTo(w-padR,priceB+3);ctx.stroke();
+    ctx.fillStyle=css('--faint');ctx.fillText('量 '+(mv/10000).toFixed(1)+'万手', w-padR+8, priceB+18);
+  }
+  // MA
+  if(KSTATE.ma){
+    [[5,'--ma5'],[10,'--ma10'],[20,'--ma20']].forEach(([n,cv2])=>{
+      const ma=maCalc(src,n);
+      ctx.beginPath(); ctx.strokeStyle=css(cv2); ctx.lineWidth=1.5;
+      let started=false;
+      ma.forEach((v,i)=>{ if(isNaN(v))return; started?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)); started=true; });
+      ctx.stroke();
+    });
+  }
+  // 最新价水平线
+  const lastC=src[src.length-1][2], lastCol=lastC>=src[src.length-1][1]?css('--up'):css('--down');
+  ctx.setLineDash([4,4]); ctx.strokeStyle=lastCol;
+  ctx.beginPath();ctx.moveTo(padL,y(lastC));ctx.lineTo(w-padR,y(lastC));ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=lastCol; ctx.fillRect(w-padR+2,y(lastC)-10,62,20);
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(lastC.toFixed(2),w-padR+33,y(lastC)+4);
+  // 日期轴
+  ctx.fillStyle=css('--faint'); ctx.textAlign='center';
+  const step=Math.max(1,Math.floor(src.length/6));
+  for(let i=0;i<src.length;i+=step) ctx.fillText(src[i][0].slice(5), x(i), h-6);
+  window._lastDraw = {src, x, y, padL, padR, priceB, w, h};
+}
+// 十字光标
+$('#klCanvas').addEventListener('mousemove', e=>{
+  const L = window._lastDraw; if(!L || KSTATE.period==='min') return;
+  drawMainK();
+  const cv = $('#klCanvas'), dpr=window.devicePixelRatio||1;
+  const ctx=cv.getContext('2d'); ctx.save(); ctx.scale(dpr,dpr);
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const {src,padL,padR,priceB,w}=L;
+  const cw=(w-padL-padR)/src.length;
+  const idx=Math.max(0,Math.min(src.length-1,Math.floor((mx-padL)/cw)));
+  const b=src[idx];
+  ctx.setLineDash([4,4]); ctx.strokeStyle=css('--border-strong'); ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(padL+idx*cw+cw/2, 10);ctx.lineTo(padL+idx*cw+cw/2, priceB);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(padL,my);ctx.lineTo(w-padR,my);ctx.stroke(); ctx.setLineDash([]);
+  const chg = idx>0?(b[2]-src[idx-1][2])/src[idx-1][2]*100:0;
+  const txt = `${b[0]}  开 ${b[1].toFixed(2)}  高 ${b[3].toFixed(2)}  低 ${b[4].toFixed(2)}  收 ${b[2].toFixed(2)}  ${chg>=0?'+':''}${chg.toFixed(2)}%  量 ${(b[5]/10000).toFixed(2)}万`;
+  ctx.font='11.5px Inter,sans-serif';
+  const tw=ctx.measureText(txt).width+20;
+  ctx.fillStyle = b[2]>=b[1]?css('--up'):css('--down');
+  roundRect(ctx, padL+4, 6, tw, 26, 8); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.fillText(txt, padL+14, 23);
+  ctx.restore();
+});
+$('#klCanvas').addEventListener('mouseleave', ()=>drawMainK());
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+// K线周期和指标按钮
+$$('#periodSeg button').forEach(b=>b.onclick=()=>{
+  $$('#periodSeg button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  KSTATE.period=b.dataset.p; drawMainK();
+});
+$$('#indSeg button').forEach(b=>b.onclick=()=>{
+  b.classList.toggle('active');
+  const k=b.dataset.ind; KSTATE[k]=b.classList.contains('active');
+  drawMainK();
+});
+
+// 五档盘口
+function buildBook(){
+  const pre = 1568.0, maxV = Math.max(...BOOK.bid.map(x=>x[1]), ...BOOK.ask.map(x=>x[1]));
+  let html='';
+  BOOK.ask.slice().reverse().forEach(([p,v],i)=>{
+    const cls = p>=pre?'up-t':'down-t';
+    html += `<div class="book-row"><div class="book-depth" style="width:${(v/maxV*70).toFixed(1)}%;background:var(--up)"></div><span class="mut-t">卖${5-i}</span><span class="${cls}" style="font-weight:600">${p.toFixed(2)}</span><span>${v} 手</span></div>`;
+  });
+  html += `<div style="text-align:center;margin:7px 0;font-size:12px;padding:5px;background:var(--panel-2);border-radius:6px;color:var(--muted)">最新 1568.00 · 量比 --</div>`;
+  BOOK.bid.forEach(([p,v],i)=>{
+    const cls = p>=pre?'up-t':'down-t';
+    html += `<div class="book-row"><div class="book-depth" style="width:${(v/maxV*70).toFixed(1)}%;background:var(--brand1)"></div><span class="mut-t">买${i+1}</span><span class="${cls}" style="font-weight:600">${p.toFixed(2)}</span><span>${v} 手</span></div>`;
+  });
+  $('#orderBook').innerHTML=html;
+}
+
+// 新增持仓交互
+function calcCost(){
+  const q=parseFloat($('#qtyInp').value)||0, p=parseFloat($('#priceInp').value)||0;
+  $('#calcTotal').textContent = '¥' + (q*p).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+$('#qtyInp').addEventListener('input', calcCost);
+$('#priceInp').addEventListener('input', calcCost);
+$$('#qtyChips span').forEach(s=>s.onclick=()=>{
+  $$('#qtyChips span').forEach(x=>x.classList.remove('sel')); s.classList.add('sel');
+  $('#qtyInp').value = s.dataset.q==='cur'?100:s.dataset.q; calcCost();
+});
+$('#fillCurBtn').onclick=()=>{$('#priceInp').value='1568.00';calcCost();};
+
+// 色板
+function renderSwatches(){
+  const list = [
+    ['品牌主色渐变','#5B8CFF → #8B5CF6','linear-gradient(135deg,#5B8CFF,#8B5CF6)'],
+    ['上涨 / 涨','--up 涨红',css('--up')],
+    ['下跌 / 跌','--down 跌绿',css('--down')],
+    ['主背景色',css('--bg'),css('--bg')],
+    ['卡片表面',css('--panel-solid'),css('--panel-solid')],
+    ['主文字色',css('--text'),css('--text')]
+  ];
+  $('#swatches').innerHTML = list.map(([t,sub,c])=>`
+    <div class="sw"><div class="sw-color" style="background:${c==='--bg'?c:c}"></div>
+    <div class="sw-meta"><b>${t}</b><span class="mut-t">${sub}</span></div></div>`).join('');
+}
+
+window.addEventListener('resize', ()=>{ drawSparks(); drawMiniIndex(); if($('#view-kline').classList.contains('active')) drawMainK(); });
+
+buildIdx(); buildWatch(); drawMiniIndex(); buildBook(); drawMainK(); renderSwatches();
+if (location.hash) {
+  let target = location.hash.slice(1);
+  if (target.endsWith('-light')) {
+    target = target.slice(0, -6);
+    $('#themeBtn').click();
+  }
+  const nav = document.querySelector('.nav-item[data-view="'+target+'"]');
+  if (nav) nav.click();
+}
+</script>
+</body>
+</html>

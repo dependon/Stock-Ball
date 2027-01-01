@@ -35,3 +35,10 @@ vendor/lib/*
 !debian/control
 !debian/compat
 !debian/source/*
+
+# workbuddy session & local artifacts
+.workbuddy/
+*.miora
+*.exe
+*.dll
+*.AppImage

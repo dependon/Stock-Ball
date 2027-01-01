@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  # ---------------- 单元测试（Linux） ----------------
+  test-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-tools-dev-tools libgl1-mesa-dev
+      - name: Run unit tests
+        run: |
+          cd v2/tests
+          mkdir -p build && cd build
+          qmake6 ../tests.pro
+          make -j"$(nproc)"
+          QT_QPA_PLATFORM=offscreen ./tst_stockball
+
+  # ---------------- 单元测试（Windows） ----------------
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_mingw'
+          tools: 'tools_mingw1310'
+          cache: true
+      - name: Run unit tests
+        shell: bash
+        run: |
+          cd v2/tests
+          mkdir -p build && cd build
+          qmake ../tests.pro
+          mingw32-make -j4
+          ./release/tst_stockball.exe
+
+  # ---------------- Linux AppImage 打包 ----------------
+  build-linux:
+    needs: test-linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-tools-dev-tools libgl1-mesa-dev
+      - name: Build
+        run: |
+          export PATH="/usr/lib/qt6/bin:$PATH"
+          cd v2
+          mkdir -p build-ci && cd build-ci
+          qmake6 ../StockBall.pro CONFIG+=release
+          make -j"$(nproc)"
+      - name: Prepare AppDir
+        run: |
+          VER="${GITHUB_REF_NAME//\//-}-$(git rev-parse --short HEAD)"
+          [ "${GITHUB_REF_TYPE}" = "tag" ] && VER="${GITHUB_REF_NAME}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+          cp v2/build-ci/release/StockBall2 AppDir/usr/bin/
+          cp v2/res/stock.png AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png
+          cat > AppDir/usr/share/applications/stockball2.desktop << 'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=股票球 StockBall
+          Exec=StockBall2
+          Icon=stockball2
+          Categories=Office;Finance;
+          DESKTOP
+      - name: Build AppImage
+        run: |
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+          export PATH="/usr/lib/qt6/bin:$PATH"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export QMAKE=qmake6
+          ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --plugin qt \
+            -d AppDir/usr/share/applications/stockball2.desktop \
+            -i AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png \
+            --output appimage
+          mv StockBall2-*.AppImage "StockBall2-$VER-linux-x86_64.AppImage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: StockBall2-*-linux-x86_64.AppImage
+
+  # ---------------- Windows 打包（exe + 绿色 zip） ----------------
+  build-windows:
+    needs: test-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_mingw'
+          tools: 'tools_mingw1310'
+          cache: true
+      - name: Build
+        shell: bash
+        run: |
+          cd v2
+          mkdir -p build-ci && cd build-ci
+          qmake ../StockBall.pro CONFIG+=release
+          mingw32-make -j4
+      - name: Deploy runtime (windeployqt)
+        shell: bash
+        run: |
+          cd v2/build-ci/release
+          windeployqt --release StockBall2.exe
+          cp "$(dirname "$(which g++)")"/libgcc_s_seh-1.dll . 2>/dev/null || true
+          cp "$(dirname "$(which g++)")"/libstdc++-6.dll . 2>/dev/null || true
+          cp "$(dirname "$(which g++)")"/libwinpthread-1.dll . 2>/dev/null || true
+          cp "$(dirname "$(which g++)")"/*.dll . 2>/dev/null || true
+      - name: Verify standalone launch
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "v2\build-ci\release\StockBall2.exe" -PassThru
+          Start-Sleep -Seconds 6
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if ($alive -and -not $alive.HasExited) {
+            "OK: app runs standalone"
+            Stop-Process -Id $p.Id -Force
+          } else {
+            throw "App exited immediately - packaging broken"
+          }
+      - name: Zip portable package
+        shell: pwsh
+        run: |
+          $ver = $env:GITHUB_REF_NAME -replace '/','-'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $ver = $env:GITHUB_REF_NAME }
+          Compress-Archive -Path "v2\build-ci\release\*" -DestinationPath "StockBall2-$ver-windows-x64.zip" -Force
+          "ZIP_PATH=StockBall2-$ver-windows-x64.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: StockBall2-*-windows-x64.zip
+
+  # ---------------- 发布 Release（仅 v* 标签触发） ----------------
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+      - name: Create GitHub Release
+        id: rel
+        uses: softprops/action-gh-release@v2
+        with:
+          name: StockBall ${{ github.ref_name }}
+          body: |
+            ## StockBall ${{ github.ref_name }}
+
+            - **Windows**: 下载 `StockBall2-*-windows-x64.zip`，解压后运行 `StockBall2.exe`（绿色免安装，含全部运行库）
+            - **Linux**: 下载 `StockBall2-*-linux-x86_64.AppImage`，`chmod +x` 后直接运行
+
+            ### 更新内容
+            - 全新 v3 界面（星夜 / 云白双主题、侧栏导航四大工作页）
+            - K 线看盘整页（分时/日/周/月，前复权，五档盘口）
+            - 新增持仓表单防呆 + 浮动球悬停明细
+            - 单元测试与 CI 全覆盖
+
+            数据接口：新浪实时行情（含五档）+ 腾讯 K 线 / 分时，均经单元测试与实机验证。
+          draft: false
+          prerelease: false
+          files: |
+            dist/*.AppImage
+            dist/*.zip
+      - name: Pin release to repository (best effort)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RID=$(gh api "repos/${{ github.repository }}/releases/tags/${{ github.ref_name }}" --jq '.id')
+          gh api -X POST "repos/${{ github.repository }}/releases/$RID/pin" && echo "pinned" || echo "NOTE: API 不支持自动置顶，请在 GitHub Releases 页面手动点击 Pin（一次即可，之后发布的 release 也会沿用置顶列表）"

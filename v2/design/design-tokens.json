@@ -1,0 +1,72 @@
+{
+  "version": "3.0",
+  "name": "StockBall 星夜 / 云白 双主题",
+  "themes": {
+    "dark": {
+      "label": "星夜",
+      "bg": "#0B1020",
+      "glowBrand": "rgba(91,140,255,0.14)",
+      "glowGreen": "rgba(31,207,160,0.07)",
+      "panel": "rgba(20,29,49,0.78)",
+      "panelSolid": "#141D31",
+      "panelHover": "rgba(255,255,255,0.04)",
+      "border": "rgba(148,163,196,0.14)",
+      "borderStrong": "rgba(148,163,196,0.26)",
+      "text": "#EEF2FF",
+      "textMuted": "#93A2C7",
+      "textFaint": "#5F6E92",
+      "brand1": "#5B8CFF",
+      "brand2": "#8B5CF6",
+      "brandGradient": ["#5B8CFF", "#8B5CF6"],
+      "up": "#FF5D6F",
+      "upSoft": "rgba(255,93,111,0.14)",
+      "down": "#22D3A6",
+      "downSoft": "rgba(34,211,166,0.14)",
+      "ma5": "#F5B94E",
+      "ma10": "#5B8CFF",
+      "ma20": "#B07BFF"
+    },
+    "light": {
+      "label": "云白",
+      "bg": "#F2F5FB",
+      "glowBrand": "rgba(91,140,255,0.10)",
+      "glowGreen": "rgba(31,207,160,0.06)",
+      "panel": "rgba(255,255,255,0.88)",
+      "panelSolid": "#FFFFFF",
+      "panelHover": "#F4F7FC",
+      "border": "#E3EAF5",
+      "borderStrong": "#CFDBEE",
+      "text": "#16213A",
+      "textMuted": "#5B6B8C",
+      "textFaint": "#8C9BB8",
+      "brand1": "#5B8CFF",
+      "brand2": "#8B5CF6",
+      "brandGradient": ["#5B8CFF", "#8B5CF6"],
+      "up": "#E8404F",
+      "upSoft": "rgba(232,64,79,0.11)",
+      "down": "#0FA57E",
+      "downSoft": "rgba(15,165,126,0.11)",
+      "ma5": "#F59E0B",
+      "ma10": "#5B8CFF",
+      "ma20": "#9C4DF0"
+    }
+  },
+  "shape": {
+    "radiusTag": 8,
+    "radiusInput": 12,
+    "radiusCard": 18,
+    "spacingBase": 8
+  },
+  "typography": {
+    "family": "PingFang SC / Microsoft YaHei UI / Inter",
+    "numberFeature": "tabular-nums",
+    "sizes": { "pageTitle": 19, "bigNumber": 28, "price": 14, "body": 13.5, "caption": 11.5 }
+  },
+  "floatBall": {
+    "size": 136,
+    "upGradient": ["#FF8593", "#E03248", "#B21E32"],
+    "downGradient": ["#5BE3BC", "#12A882", "#0B7E62"],
+    "indexGradient": ["#8EA8FF", "#5B6EE1", "#36459E"],
+    "labelSecondLine": ["持仓", "上证"]
+  }
+}
