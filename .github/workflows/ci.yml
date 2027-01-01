@@ -55,7 +55,7 @@ jobs:
       - name: Install Qt 6
         run: |
           sudo apt-get update
-          sudo apt-get install -y qt6-base-dev qt6-tools-dev-tools libgl1-mesa-dev
+          sudo apt-get install -y qt6-base-dev qt6-tools-dev-tools libgl1-mesa-dev imagemagick
       - name: Build
         run: |
           export PATH="/usr/lib/qt6/bin:$PATH"
@@ -73,7 +73,7 @@ jobs:
           test -n "$BIN"
           mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
           cp "$BIN" AppDir/usr/bin/
-          cp v2/res/stock.png AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png
+          convert v2/res/stock.png -resize 256x256 -background none -gravity center -extent 256x256 AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png
           cat > AppDir/usr/share/applications/stockball2.desktop << 'DESKTOP'
           [Desktop Entry]
           Type=Application
