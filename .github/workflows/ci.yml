@@ -194,10 +194,16 @@ jobs:
           files: |
             dist/*.AppImage
             dist/*.zip
-      - name: Pin release to repository (best effort)
-        continue-on-error: true
+      - name: Mark release as Latest (置顶到 Releases 页顶部)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           RID=$(gh api "repos/${{ github.repository }}/releases/tags/${{ github.ref_name }}" --jq '.id')
-          gh api -X POST "repos/${{ github.repository }}/releases/$RID/pin" && echo "pinned" || echo "NOTE: API 不支持自动置顶，请在 GitHub Releases 页面手动点击 Pin（一次即可，之后发布的 release 也会沿用置顶列表）"
+          gh api -X PATCH \
+            -H "Accept: application/vnd.github+json" \
+            -f make_latest="true" \
+            "repos/${{ github.repository }}/releases/$RID" > /dev/null
+          # 验证：/releases/latest 应指向本次 tag
+          LATEST=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '.tag_name')
+          echo "latest tag = $LATEST"
+          [ "$LATEST" = "${{ github.ref_name }}" ] && echo "OK: 本次发布已置顶为 Latest" || echo "WARN: latest 指向 $LATEST，请检查"
