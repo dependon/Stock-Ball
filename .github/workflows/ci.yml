@@ -66,10 +66,13 @@ jobs:
       - name: Prepare AppDir
         run: |
           VER="${GITHUB_REF_NAME//\//-}-$(git rev-parse --short HEAD)"
-          [ "${GITHUB_REF_TYPE}" = "tag" ] && VER="${GITHUB_REF_NAME}"
+          [ "${GITHUB_REF_TYPE}" = "tag" ] && VER="${GITHUB_REF_NAME}" || true
           echo "VER=$VER" >> "$GITHUB_ENV"
+          BIN=$(find v2/build-ci -type f -name StockBall2 | head -1)
+          echo "binary: $BIN"
+          test -n "$BIN"
           mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
-          cp v2/build-ci/release/StockBall2 AppDir/usr/bin/
+          cp "$BIN" AppDir/usr/bin/
           cp v2/res/stock.png AppDir/usr/share/icons/hicolor/256x256/apps/stockball2.png
           cat > AppDir/usr/share/applications/stockball2.desktop << 'DESKTOP'
           [Desktop Entry]
